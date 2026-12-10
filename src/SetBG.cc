@@ -1727,7 +1727,10 @@ std::map<Glib::ustring, Glib::ustring> SetBGXFCE::get_active_displays()
 
     for (std::vector<std::string>::const_iterator i = lines.begin(); i != lines.end(); i++) {
 
-        bool ok = rMonitor->match(*i, info);
+        // MatchInfo keeps a pointer to the matched string instead of a copy,
+        // so it must outlive info: don't let match() convert *i to a temporary
+        Glib::ustring line = *i;
+        bool ok = rMonitor->match(line, info);
         if (ok) {
             std::string monitorNum = info.fetch(1);
 
