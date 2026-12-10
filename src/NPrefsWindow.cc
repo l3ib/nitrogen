@@ -24,7 +24,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #include "Util.h"
 #include "gcs-i18n.h"
 
-NPrefsWindow::NPrefsWindow(Gtk::Window& parent, Config *cfg) : Gtk::Dialog(_("Preferences"), parent, true, false),
+NPrefsWindow::NPrefsWindow(Gtk::Window& parent, Config *cfg) : Gtk::Dialog(_("Preferences"), parent, true),
                                 m_frame_view(_("View Options")),
                                 m_frame_dirs(_("Directories")),
                                 m_frame_sort(_("Sort by")),

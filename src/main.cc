@@ -121,6 +121,10 @@ int main (int argc, char ** argv) {
     /* i18n::set_text_domain_dir(PACKAGE, LOCALEDIR);
        i18n::set_text_domain(PACKAGE);*/
 
+    // nitrogen sets the background of the X11 root window, so it has to use
+    // the X11 backend even in a Wayland session (GTK3 prefers Wayland)
+    gdk_set_allowed_backends("x11");
+
     Gtk::Main kit(argc, argv);
     Gtk::IconTheme::get_default()->append_search_path(NITROGEN_DATA_DIR
             G_DIR_SEPARATOR_S "icons");
