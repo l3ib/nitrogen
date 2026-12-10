@@ -659,7 +659,7 @@ void SetBG::restore_bgs()
     // do we have a "full screen" item set?
     Glib::ustring fullscreen = this->get_fullscreen_key();
 
-    i = std::find_if(filtered_list.begin(), filtered_list.end(), std::bind2nd(std::equal_to<Glib::ustring>(), fullscreen));
+    i = std::find(filtered_list.begin(), filtered_list.end(), fullscreen);
 
     if (i == filtered_list.end()) {
         for (i = filtered_list.begin(); i != filtered_list.end(); i++)
