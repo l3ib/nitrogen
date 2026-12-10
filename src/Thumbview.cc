@@ -421,7 +421,7 @@ void Thumbview::load_cache_images()
 
 			if (get_fdo_thumbnail_mtime(pb) < get_file_mtime(file)) {
 				// the thumbnail is old. we need to make a new one.
-				pb.clear();
+				pb.reset();
 				g_async_queue_push(this->aqueue_createthumbs,(gpointer)p);
 			} else {
 				// display it
