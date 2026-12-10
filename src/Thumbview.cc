@@ -303,12 +303,8 @@ bool Thumbview::select(const Gtk::TreeModel::iterator *iter)
 {
     Gtk::TreeModel::Path path(*iter);
 
-    Glib::TimeVal curtime;
-    curtime.assign_current_time();
-
-    // make sure we've given it enough time
-    curtime.subtract(m_last_loaded_time);
-    if (curtime.as_double() < 0.1)
+    // make sure we've given it enough time (0.1 s since the last thumbnail)
+    if (g_get_monotonic_time() - m_last_loaded_time < G_USEC_PER_SEC / 10)
         return true;
 
 
