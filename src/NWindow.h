@@ -48,8 +48,8 @@ class NWindow : public Gtk::Window {
     protected:
         Glib::RefPtr<Gtk::ActionGroup> m_action_group;
         Glib::RefPtr<Gtk::UIManager> m_ui_manager;
-        Gtk::VBox main_vbox;
-        Gtk::HBox bot_hbox;
+        Gtk::Box main_vbox {Gtk::ORIENTATION_VERTICAL};
+        Gtk::Box bot_hbox {Gtk::ORIENTATION_HORIZONTAL};
         SetBG* bg_setter;
 
         ImageCombo select_mode, select_display;
