@@ -34,7 +34,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
 // leethax constructor
 
-NWindow::NWindow(SetBG* bg_setter) : apply (Gtk::Stock::APPLY), btn_prefs(Gtk::Stock::PREFERENCES) {
+NWindow::NWindow(SetBG* bg_setter) : apply(_("_Apply"), true), btn_prefs(_("_Preferences"), true) {
     this->bg_setter = bg_setter;
 
 	set_border_width (5);
@@ -257,9 +257,9 @@ bool NWindow::handle_exit_request()
             _("You previewed an image without applying it, apply?"), false,
             Gtk::MESSAGE_QUESTION, Gtk::BUTTONS_NONE, true);
 
-        dialog.add_button(Gtk::Stock::CANCEL, Gtk::RESPONSE_CANCEL);
-        dialog.add_button(Gtk::Stock::NO, Gtk::RESPONSE_NO);
-        dialog.add_button(Gtk::Stock::YES, Gtk::RESPONSE_YES);
+        dialog.add_button(_("_Cancel"), Gtk::RESPONSE_CANCEL);
+        dialog.add_button(_("_No"), Gtk::RESPONSE_NO);
+        dialog.add_button(_("_Yes"), Gtk::RESPONSE_YES);
 
         dialog.set_default_response(Gtk::RESPONSE_YES);
         result = dialog.run();

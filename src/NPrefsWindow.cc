@@ -36,8 +36,8 @@ NPrefsWindow::NPrefsWindow(Gtk::Window& parent, Config *cfg) : Gtk::Dialog(_("Pr
                                 m_rb_sort_alpha(_("_Name (ascending)"), true),
                                 m_rb_sort_ralpha(_("_Name (descending)"), true),
                                 m_cb_recurse(_("Recurse"), true),
-                                m_btn_adddir(Gtk::Stock::ADD),
-                                m_btn_deldir(Gtk::Stock::DELETE)
+                                m_btn_adddir(_("_Add"), true),
+                                m_btn_deldir(_("_Delete"), true)
 {
     // radio button grouping
     Gtk::RadioButton::Group group = m_rb_view_icon.get_group();
@@ -131,8 +131,8 @@ NPrefsWindow::NPrefsWindow(Gtk::Window& parent, Config *cfg) : Gtk::Dialog(_("Pr
     get_content_area()->pack_start(m_frame_sort, false, true);
     get_content_area()->pack_start(m_frame_dirs, true, true);
 
-    add_button(Gtk::Stock::CANCEL, Gtk::RESPONSE_CANCEL);
-    add_button(Gtk::Stock::OK, Gtk::RESPONSE_OK);
+    add_button(_("_Cancel"), Gtk::RESPONSE_CANCEL);
+    add_button(_("_OK"), Gtk::RESPONSE_OK);
     set_response_sensitive(Gtk::RESPONSE_CANCEL);
 
     set_default_size(350, 350);
@@ -172,7 +172,7 @@ void NPrefsWindow::sighandle_click_adddir()
     Gtk::FileChooserDialog dialog("Folder", Gtk::FILE_CHOOSER_ACTION_SELECT_FOLDER);
     dialog.set_transient_for(*this);
 
-    dialog.add_button(Gtk::Stock::CANCEL, Gtk::RESPONSE_CANCEL);
+    dialog.add_button(_("_Cancel"), Gtk::RESPONSE_CANCEL);
     dialog.add_button("Select", Gtk::RESPONSE_OK);
 
     int result = dialog.run();
