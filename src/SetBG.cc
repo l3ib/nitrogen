@@ -367,7 +367,8 @@ Glib::RefPtr<Gdk::Pixbuf> SetBG::make_tile(const Glib::RefPtr<Gdk::Pixbuf> orig,
 	// copy across horizontally first
 	unsigned iterations = (unsigned)ceil((double)winw / (double)orig_width);
 	for (count = 0; count < iterations; count++) {
-		orig->copy_area(0, 0, ((count + 1) * orig_width) > winw ? orig_width - (((count+1) * orig_width) - winw) : orig_width, orig_height, retval, count * orig_width, 0);
+		// clip the height too: an image taller than the target would make copy_area fail
+		orig->copy_area(0, 0, ((count + 1) * orig_width) > winw ? orig_width - (((count+1) * orig_width) - winw) : orig_width, std::min(orig_height, winh), retval, count * orig_width, 0);
 	}
 
 	// now vertically
