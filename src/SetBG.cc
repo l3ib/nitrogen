@@ -708,41 +708,30 @@ bool SetBG::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gdk::C
     gint winx,winy,winw,winh,wind;
 	gint tarx, tary, tarw, tarh;
     Glib::RefPtr<Gdk::Display> _display = this->get_display(disp);
-    Glib::RefPtr<Gdk::Screen> screen;
-    Glib::RefPtr<Gdk::Window> window;
-    Glib::RefPtr<Gdk::GC> gc_;
-    Glib::RefPtr<Gdk::Colormap> colormap;
     Glib::RefPtr<Gdk::Pixbuf> pixbuf, outpixbuf;
-    Glib::RefPtr<Gdk::Pixmap> pixmap;
     Display *xdisp = GDK_DISPLAY_XDISPLAY(_display->gobj());
     Window xwin = DefaultRootWindow(xdisp);
-    Atom prop_root, prop_esetroot, type;
-    int format;
-    unsigned long length, after;
-    unsigned char *data_root, *data_esetroot;
 
-    // get the screen
-    screen = _display->get_default_screen();
-
-    // get window stuff
-    window = screen->get_root_window();
-    window->get_geometry(winx, winy, winw, winh, wind);
+    // get root window geometry and depth
+    // (plain Xlib, so this works the same with GTK2 and GTK3)
+    Window geom_root;
+    int geom_x, geom_y;
+    unsigned int geom_w, geom_h, geom_border, geom_depth;
+    XGetGeometry(xdisp, xwin, &geom_root, &geom_x, &geom_y, &geom_w, &geom_h, &geom_border, &geom_depth);
+    winx = geom_x;
+    winy = geom_y;
+    winw = geom_w;
+    winh = geom_h;
+    wind = geom_depth;
 
     // get target dimensions
     if (!get_target_dimensions(disp, winx, winy, winw, winh, tarx, tary, tarw, tarh))
         return false;
 
-    // create gc and colormap
-    gc_ = Gdk::GC::create(window);
-    colormap = screen->get_default_colormap();
-
-    // allocate bg color
-    colormap->alloc_color(bgcolor, false, true);
-
     // get or create pixmap - for xinerama, may use existing one to merge
     // this will delete the old pixmap if necessary
     // also sets shutdown mode if necessary
-    pixmap = this->get_or_create_pixmap(disp, _display, window, winw, winh, wind, colormap);
+    Pixmap xpm = this->get_or_create_pixmap(disp, _display, winw, winh, wind);
 
     // get our pixbuf from the file
     try {
@@ -754,16 +743,19 @@ bool SetBG::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gdk::C
 
     outpixbuf = this->make_resized_pixbuf(pixbuf, mode, bgcolor, tarw, tarh);
 
-    // render it to the pixmap
-	pixmap->draw_pixbuf(gc_, outpixbuf, 0, 0, tarx, tary, tarw, tarh, Gdk::RGB_DITHER_NONE, 0, 0);
+    // render it to the pixmap with cairo
+    cairo_surface_t *surface = cairo_xlib_surface_create(xdisp, xpm,
+            DefaultVisual(xdisp, DefaultScreen(xdisp)), winw, winh);
+    cairo_t *cr = cairo_create(surface);
+    gdk_cairo_set_source_pixbuf(cr, outpixbuf->gobj(), tarx, tary);
+    cairo_rectangle(cr, tarx, tary, tarw, tarh);
+    cairo_fill(cr);
+    cairo_destroy(cr);
+    cairo_surface_finish(surface);
+    cairo_surface_destroy(surface);
 
     // set it via XLib
-    Pixmap xpm = GDK_PIXMAP_XID(pixmap->gobj());
-
     set_current_pixmap(_display, &xpm);
-
-    // cleanup
-	gc_.clear();
 
     // close down display
     _display->close();
@@ -796,9 +788,11 @@ Glib::RefPtr<Gdk::Pixbuf> SetBG::make_resized_pixbuf(Glib::RefPtr<Gdk::Pixbuf> p
 
     // apply the bg color to pixbuf here, because every make_ method would
     // have to do it anyway.
+    // composite_color_simple wants 0xRRGGBB; build it from the color itself
+    // instead of an allocated pixel value (there are no colormaps in GTK3).
+    guint32 rgb = ((bgcolor.get_red() >> 8) << 16) | ((bgcolor.get_green() >> 8) << 8) | (bgcolor.get_blue() >> 8);
     pixbuf = pixbuf->composite_color_simple(pixbuf->get_width(),
-            pixbuf->get_height(), Gdk::INTERP_NEAREST, 255, 1, bgcolor.get_pixel(),
-            bgcolor.get_pixel());
+            pixbuf->get_height(), Gdk::INTERP_NEAREST, 255, 1, rgb, rgb);
 
     // if automatic, figure out what mode we really want
     if (mode == SetBG::SET_AUTO)
@@ -843,9 +837,9 @@ Glib::RefPtr<Gdk::Pixbuf> SetBG::make_resized_pixbuf(Glib::RefPtr<Gdk::Pixbuf> p
  * It will delete the old pixmap if appropriate and set the proper close down
  * mode on the X display.
  */
-Glib::RefPtr<Gdk::Pixmap> SetBG::get_or_create_pixmap(Glib::ustring disp, Glib::RefPtr<Gdk::Display> _display, Glib::RefPtr<Gdk::Window> window, gint winw, gint winh, gint wind, Glib::RefPtr<Gdk::Colormap> colormap)
+Pixmap SetBG::get_or_create_pixmap(Glib::ustring disp, Glib::RefPtr<Gdk::Display> _display, gint winw, gint winh, gint wind)
 {
-    Glib::RefPtr<Gdk::Pixmap> pixmap;
+    Pixmap pixmap = None;
     Display *xdisp = GDK_DISPLAY_XDISPLAY(_display->gobj());
     Window xwin    = DefaultRootWindow(xdisp);
     Pixmap* xoldpm = get_current_pixmap(_display);
@@ -860,14 +854,16 @@ Glib::RefPtr<Gdk::Pixmap> SetBG::get_or_create_pixmap(Glib::ustring disp, Glib::
 
     if (xoldpm)
     {
-        // grab the old pixmap and ref it into a gdk pixmap
-        pixmap = Gdk::Pixmap::create(_display, *xoldpm);
+        // reuse the old pixmap
+        pixmap = *xoldpm;
 
         // check that this pixmap is the right size
-        int width, height;
-        pixmap->get_size(width, height);
+        Window geom_root;
+        int geom_x, geom_y;
+        unsigned int width, height, geom_border, depth;
+        XGetGeometry(xdisp, pixmap, &geom_root, &geom_x, &geom_y, &width, &height, &geom_border, &depth);
 
-        if ((width != winw) || (height != winh) || (pixmap->get_depth() != wind)) {
+        if (((gint)width != winw) || ((gint)height != winh) || ((gint)depth != wind)) {
             XKillClient(xdisp, *(xoldpm));
             xoldpm = NULL;
         }
@@ -875,25 +871,22 @@ Glib::RefPtr<Gdk::Pixmap> SetBG::get_or_create_pixmap(Glib::ustring disp, Glib::
 
     if (!xoldpm) {
         // we have to create it
-        pixmap = Gdk::Pixmap::create(window, winw, winh, wind);
+        pixmap = XCreatePixmap(xdisp, xwin, winw, winh, wind);
 
         // copy from the first pixmap, if it exists
         if (first_pixmaps.find(disp) != first_pixmaps.end()) {
-            Pixmap newxpm = GDK_PIXMAP_XID(pixmap->gobj());
-            Glib::RefPtr<Gdk::GC> gc_ = Gdk::GC::create(pixmap);
-            GC xgc = GDK_GC_XGC(gc_->gobj());
+            GC xgc = XCreateGC(xdisp, pixmap, 0, NULL);
 
             xoldpm = first_pixmaps[disp];
-            XCopyArea(xdisp, *xoldpm, newxpm, xgc, 0, 0, winw, winh, 0, 0);
+            XCopyArea(xdisp, *xoldpm, pixmap, xgc, 0, 0, winw, winh, 0, 0);
 
-            gc_.clear();
+            XFreeGC(xdisp, xgc);
         }
 
         // only set the mode if we never had an old pixmap to work with
         XSetCloseDownMode(xdisp, RetainPermanent);
     }
 
-    pixmap->set_colormap(colormap);
     return pixmap;
 }
 

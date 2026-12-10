@@ -24,6 +24,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
 #include "main.h"
 #include <gdk/gdkx.h>
+#include <cairo-xlib.h>
 #include <math.h>
 #ifdef USE_XINERAMA
 #include <X11/extensions/Xinerama.h>
@@ -117,7 +118,7 @@ class SetBG {
         virtual Glib::RefPtr<Gdk::Display> get_display(const Glib::ustring& disp);
 
         virtual bool get_target_dimensions(Glib::ustring& disp, gint winx, gint winy, gint winw, gint winh, gint& tarx, gint& tary, gint& tarw, gint& tarh);
-        Glib::RefPtr<Gdk::Pixmap> get_or_create_pixmap(Glib::ustring disp, Glib::RefPtr<Gdk::Display> _display, Glib::RefPtr<Gdk::Window> window, gint winw, gint winh, gint wind, Glib::RefPtr<Gdk::Colormap> colormap);
+        Pixmap get_or_create_pixmap(Glib::ustring disp, Glib::RefPtr<Gdk::Display> _display, gint winw, gint winh, gint wind);
 
 
         Pixmap* get_current_pixmap(Glib::RefPtr<Gdk::Display> _display);
