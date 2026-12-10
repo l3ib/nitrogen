@@ -477,7 +477,7 @@ void Thumbview::create_cache_images()
 		}
 
 		// create required fd.o png tags
-		std::list<Glib::ustring> opts, vals;
+		std::vector<Glib::ustring> opts, vals;
 		opts.push_back(Glib::ustring("tEXt::Thumb::URI"));
 		vals.push_back(Glib::filename_to_uri(file));
 
@@ -623,7 +623,7 @@ Gtk::TreeModel::iterator Thumbview::get_selected()
 {
     if (m_curmode == ICON)
     {
-        std::list<Gtk::TreePath> selected = iview.get_selected_items();
+        std::vector<Gtk::TreePath> selected = iview.get_selected_items();
         if (selected.size() == 0)
             return store->children().end();
 
