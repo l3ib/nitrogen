@@ -52,6 +52,10 @@ NWindow::NWindow(SetBG* bg_setter) : apply (Gtk::Stock::APPLY), btn_prefs(Gtk::S
 	bot_hbox.pack_start (select_display, FALSE, FALSE, 0);
 	bot_hbox.pack_start(button_bgcolor, FALSE, FALSE, 0);
 
+	// GTK3 color buttons start out fully transparent, which shows as an
+	// empty button even though the color used is black; make it opaque black
+	button_bgcolor.set_rgba(Gdk::RGBA("#000000"));
+
 	bot_hbox.pack_end(apply, FALSE, FALSE, 0);
 	bot_hbox.pack_end(btn_prefs, FALSE, FALSE, 0);
 
