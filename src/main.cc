@@ -197,7 +197,7 @@ int main (int argc, char ** argv) {
     Gdk::Color color("#000000");
     if ( parser->has_argument("set-color") ) {
         Glib::ustring bgcolor_str = parser->get_value ("set-color");
-        color.parse(bgcolor_str);
+        color.set(bgcolor_str);
     }
 
     if ( parser->has_argument("head") )
