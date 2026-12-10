@@ -41,9 +41,6 @@ class NPrefsWindow : public Gtk::Dialog
         Gtk::Frame m_frame_view;
         Gtk::Frame m_frame_dirs;
         Gtk::Frame m_frame_sort;
-        Gtk::Alignment m_align_view;
-        Gtk::Alignment m_align_dirs;
-        Gtk::Alignment m_align_sort;
         Gtk::RadioButton m_rb_view_icon;
         Gtk::RadioButton m_rb_view_icon_caps;
         Gtk::RadioButton m_rb_view_list;
