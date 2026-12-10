@@ -115,7 +115,6 @@ Thumbview::Thumbview()
 	view.set_model (store);
 	view.set_headers_visible (FALSE);
 	view.set_fixed_height_mode (TRUE);
-	view.set_rules_hint (TRUE);
     view.signal_row_activated().connect(sigc::mem_fun(*this, &Thumbview::sighandle_view_activated));
 
 	// set cell renderer proprties
