@@ -388,7 +388,16 @@ void Thumbview::load_cache_images()
 			g_async_queue_push(this->aqueue_createthumbs,(gpointer)p);
 		} else {
 			// load thumb
-			Glib::RefPtr<Gdk::Pixbuf> pb = Gdk::Pixbuf::create_from_file(this->cache_file(file));
+			Glib::RefPtr<Gdk::Pixbuf> pb;
+			try {
+				pb = Gdk::Pixbuf::create_from_file(cachefile);
+			} catch (const Glib::Error& e) {
+				// a damaged cache file must not stop this thread: treat it
+				// as missing, so the thumbnail gets created again
+				g_warning("Ignoring unreadable thumbnail %s: %s", cachefile.c_str(), e.what().c_str());
+				g_async_queue_push(this->aqueue_createthumbs, (gpointer)p);
+				continue;
+			}
 
 			// resize if we need to
 			if (pb->get_width() > 100 || pb->get_height() > 80)
@@ -486,7 +495,17 @@ void Thumbview::create_cache_images()
 
 		delete [] bufout;
 
-		thumb->save(cachefile, "png", opts, vals);
+		// failing to cache the thumbnail (e.g. read-only cache directory)
+		// must not stop this thread; show the thumbnail anyway
+		try {
+			thumb->save(cachefile, "png", opts, vals);
+		} catch (const Glib::Error& e) {
+			static bool warned = false;
+			if (!warned) {
+				g_warning("Cannot save thumbnails to the cache: %s", e.what().c_str());
+				warned = true;
+			}
+		}
 
         Util::program_log("create_cache_images(): - Finished caching file %s\n", file.c_str());
 
