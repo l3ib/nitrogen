@@ -55,8 +55,8 @@ void restore_bgs(SetBG* bg_setter)
 {
 	Util::program_log("entering restore_bgs()");
 	bg_setter->restore_bgs();
-	while( Gtk::Main::events_pending() )
-	   Gtk::Main::iteration();
+	while (Glib::MainContext::get_default()->pending())
+		Glib::MainContext::get_default()->iteration(false);
 	Util::program_log("leaving restore_bgs()");
 }
 
@@ -100,8 +100,8 @@ int set_bg_once(Config *cfg, SetBG* bg_setter, Glib::ustring path, int head, Set
 	if (save && shouldSave)
         Config::get_instance()->set_bg(disp, file, mode, col);
 
-	while (Gtk::Main::events_pending())
-		Gtk::Main::iteration();
+	while (Glib::MainContext::get_default()->pending())
+		Glib::MainContext::get_default()->iteration(false);
 
 	Util::program_log("leaving set_bg_once()");
     return 0;
@@ -147,7 +147,16 @@ int main (int argc, char ** argv) {
     // the X11 backend even in a Wayland session (GTK3 prefers Wayland)
     gdk_set_allowed_backends("x11");
 
-    Gtk::Main kit(argc, argv);
+    // take the GTK options (--display etc.) out of argv before our own parser
+    // sees them, like Gtk::Main(argc, argv) did; this does not open the display yet
+    gtk_parse_args(&argc, &argv);
+
+    // No application id: nitrogen must not be single-instance and must work
+    // without a D-Bus session (e.g. --restore from .xinitrc). Registering
+    // initializes GTK and opens the display right away, which the command
+    // line modes below need before any main loop runs.
+    Glib::RefPtr<Gtk::Application> app = Gtk::Application::create(Glib::ustring(), Gio::APPLICATION_NON_UNIQUE);
+    app->register_application();
     Gtk::IconTheme::get_default()->append_search_path(NITROGEN_DATA_DIR
             G_DIR_SEPARATOR_S "icons");
     Config *cfg = Config::get_instance();
@@ -326,7 +335,9 @@ int main (int argc, char ** argv) {
     Glib::signal_timeout().connect(sigc::ptr_fun(&poll_inotify), (unsigned)1e3);
 #endif
 
-    Gtk::Main::run (*main_window);
+    // run() without argc/argv: the command line has been handled above;
+    // it returns when the main window is hidden, as Gtk::Main::run() did
+    app->run(*main_window);
 
     cfg->save_cfg();
 
