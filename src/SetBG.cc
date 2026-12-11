@@ -1822,4 +1822,6 @@ bool SetBGXFCE::call_xfconf(Glib::ustring disp, std::string key, const std::vect
 
         return false;
 	}
+
+    return true;
 }
