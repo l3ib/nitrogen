@@ -446,7 +446,6 @@ void Thumbview::load_cache_images()
 
 	g_async_queue_unref(this->aqueue_loadthumbs);
 	g_async_queue_unref(this->aqueue_donethumbs);
-	throw Glib::Thread::Exit();
 }
 
 /**
@@ -524,7 +523,6 @@ void Thumbview::create_cache_images()
 
 	g_async_queue_unref(this->aqueue_createthumbs);
 	g_async_queue_unref(this->aqueue_donethumbs);
-	throw Glib::Thread::Exit();
 }
 
 void Thumbview::handle_dispatch_thumb() {

@@ -28,6 +28,28 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 //#include "gettext.h"
 //#include <inti/i18n.h>
 #include "gcs-i18n.h"
+#include <thread>
+#include <iostream>
+
+/**
+ * Runs func(view) in a detached background thread. An exception leaving the
+ * thread is reported and ends only that thread (as Glib::Thread used to do),
+ * instead of std::terminate() taking the whole program down.
+ */
+static void start_thread(void (Thumbview::*func)(), Thumbview *view)
+{
+	std::thread([func, view]() {
+		try {
+			(view->*func)();
+		} catch (const Glib::Exception& e) {
+			std::cerr << "nitrogen: unhandled exception in a thumbnail thread: " << e.what() << std::endl;
+		} catch (const std::exception& e) {
+			std::cerr << "nitrogen: unhandled exception in a thumbnail thread: " << e.what() << std::endl;
+		} catch (...) {
+			std::cerr << "nitrogen: unhandled exception in a thumbnail thread" << std::endl;
+		}
+	}).detach();
+}
 
 void restore_bgs(SetBG* bg_setter)
 {
@@ -128,7 +150,6 @@ int main (int argc, char ** argv) {
     Gtk::Main kit(argc, argv);
     Gtk::IconTheme::get_default()->append_search_path(NITROGEN_DATA_DIR
             G_DIR_SEPARATOR_S "icons");
-    if (!Glib::thread_supported()) Glib::thread_init();
     Config *cfg = Config::get_instance();
     ArgParser *parser = Util::create_arg_parser();
 
@@ -298,8 +319,8 @@ int main (int argc, char ** argv) {
     delete parser;
 
     // rig up idle/thread routines
-    Glib::Thread::create(sigc::mem_fun(main_window->view, &Thumbview::load_cache_images), true);
-    Glib::Thread::create(sigc::mem_fun(main_window->view, &Thumbview::create_cache_images), true);
+    start_thread(&Thumbview::load_cache_images, &main_window->view);
+    start_thread(&Thumbview::create_cache_images, &main_window->view);
 
 #ifdef USE_INOTIFY
     Glib::signal_timeout().connect(sigc::ptr_fun(&poll_inotify), (unsigned)1e3);
