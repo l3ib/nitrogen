@@ -742,10 +742,11 @@ bool SetBG::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gdk::R
     // also sets shutdown mode if necessary
     Pixmap xpm = this->get_or_create_pixmap(disp, _display, winw, winh, wind);
 
-    // get our pixbuf from the file
+    // get our pixbuf from the file; a file that is not a readable image
+    // throws Gdk::PixbufError, a missing one Glib::FileError
     try {
         pixbuf = Gdk::Pixbuf::create_from_file(file);
-    } catch (const Glib::FileError& e) {
+    } catch (const Glib::Error& e) {
         std::cerr << _("ERROR: Could not load file in bg set") << ": " << e.what() << "\n";
         return false;
     }
