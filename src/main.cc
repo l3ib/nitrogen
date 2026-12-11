@@ -231,7 +231,10 @@ int main (int argc, char ** argv) {
     Gdk::RGBA color("#000000");
     if ( parser->has_argument("set-color") ) {
         Glib::ustring bgcolor_str = parser->get_value ("set-color");
-        color.set(bgcolor_str);
+        if (!color.set(bgcolor_str)) {
+            std::cerr << "Invalid color \"" << bgcolor_str << "\", expected e.g. \"#ff8000\" or a color name.\n";
+            return 1;
+        }
     }
 
     if ( parser->has_argument("head") )
