@@ -60,7 +60,7 @@ void restore_bgs(SetBG* bg_setter)
 	Util::program_log("leaving restore_bgs()");
 }
 
-int set_bg_once(Config *cfg, SetBG* bg_setter, Glib::ustring path, int head, SetBG::SetMode mode, bool save, Gdk::Color col, bool random)
+int set_bg_once(Config *cfg, SetBG* bg_setter, Glib::ustring path, int head, SetBG::SetMode mode, bool save, Gdk::RGBA col, bool random)
 {
 	Util::program_log("entering set_bg_once()");
 	Glib::ustring disp;
@@ -228,7 +228,7 @@ int main (int argc, char ** argv) {
     cfg->load_cfg();
 
     // should we set on the command line?
-    Gdk::Color color("#000000");
+    Gdk::RGBA color("#000000");
     if ( parser->has_argument("set-color") ) {
         Glib::ustring bgcolor_str = parser->get_value ("set-color");
         color.set(bgcolor_str);

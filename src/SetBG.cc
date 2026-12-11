@@ -342,7 +342,7 @@ SetBG::RootWindowData SetBG::check_window_type(Display *display, Window window)
  * @param	winh	Height of the window
  * @param	bgcolor	Background color (Unused)
  */
-Glib::RefPtr<Gdk::Pixbuf> SetBG::make_scale(const Glib::RefPtr<Gdk::Pixbuf> orig, const gint winw, const gint winh, Gdk::Color bgcolor) {
+Glib::RefPtr<Gdk::Pixbuf> SetBG::make_scale(const Glib::RefPtr<Gdk::Pixbuf> orig, const gint winw, const gint winh, Gdk::RGBA bgcolor) {
 	Glib::RefPtr<Gdk::Pixbuf> retval = orig->scale_simple(winw, winh, Gdk::INTERP_BILINEAR);
 	return retval;
 }
@@ -355,7 +355,7 @@ Glib::RefPtr<Gdk::Pixbuf> SetBG::make_scale(const Glib::RefPtr<Gdk::Pixbuf> orig
  * @param	winh	Height of the window
  * @param	bgcolor	Background color (Unused)
  */
-Glib::RefPtr<Gdk::Pixbuf> SetBG::make_tile(const Glib::RefPtr<Gdk::Pixbuf> orig, const gint winw, const gint winh, Gdk::Color bgcolor) {
+Glib::RefPtr<Gdk::Pixbuf> SetBG::make_tile(const Glib::RefPtr<Gdk::Pixbuf> orig, const gint winw, const gint winh, Gdk::RGBA bgcolor) {
 	// copy and resize (mainly just resize :)
 	Glib::RefPtr<Gdk::Pixbuf> retval = orig->scale_simple(winw, winh, Gdk::INTERP_NEAREST);
 
@@ -389,7 +389,7 @@ Glib::RefPtr<Gdk::Pixbuf> SetBG::make_tile(const Glib::RefPtr<Gdk::Pixbuf> orig,
  * @param	winh	Height of the window
  * @param	bgcolor	Background color
  */
-Glib::RefPtr<Gdk::Pixbuf> SetBG::make_center(const Glib::RefPtr<Gdk::Pixbuf> orig, const gint winw, const gint winh, Gdk::Color bgcolor) {
+Glib::RefPtr<Gdk::Pixbuf> SetBG::make_center(const Glib::RefPtr<Gdk::Pixbuf> orig, const gint winw, const gint winh, Gdk::RGBA bgcolor) {
 
 	Glib::RefPtr<Gdk::Pixbuf> retval = Gdk::Pixbuf::create(	orig->get_colorspace(),
 															orig->get_has_alpha(),
@@ -431,7 +431,7 @@ Glib::RefPtr<Gdk::Pixbuf> SetBG::make_center(const Glib::RefPtr<Gdk::Pixbuf> ori
  * @param	winh	Height of the window
  * @param	bgcolor	Background color
  */
-Glib::RefPtr<Gdk::Pixbuf> SetBG::make_zoom(const Glib::RefPtr<Gdk::Pixbuf> orig, const gint winw, const gint winh, Gdk::Color bgcolor) {
+Glib::RefPtr<Gdk::Pixbuf> SetBG::make_zoom(const Glib::RefPtr<Gdk::Pixbuf> orig, const gint winw, const gint winh, Gdk::RGBA bgcolor) {
 
 	int x, y, resx, resy;
 	x = y = 0;
@@ -488,7 +488,7 @@ Glib::RefPtr<Gdk::Pixbuf> SetBG::make_zoom(const Glib::RefPtr<Gdk::Pixbuf> orig,
  * @param	winh	Height of the window
  * @param	bgcolor	Background color
  */
-Glib::RefPtr<Gdk::Pixbuf> SetBG::make_zoom_fill(const Glib::RefPtr<Gdk::Pixbuf> orig, const gint winw, const gint winh, Gdk::Color bgcolor) {
+Glib::RefPtr<Gdk::Pixbuf> SetBG::make_zoom_fill(const Glib::RefPtr<Gdk::Pixbuf> orig, const gint winw, const gint winh, Gdk::RGBA bgcolor) {
 
 	int x, y, w, h;
 
@@ -584,17 +584,17 @@ SetBG::SetMode SetBG::string_to_mode( const Glib::ustring str ) {
 }
 
 /**
- * Transforms the passed Gdk::Color object to a guint32.  Used for filling a Gdk::Pixbuf.
+ * Transforms the passed Gdk::RGBA object to a guint32.  Used for filling a Gdk::Pixbuf.
  *
  * @param	col		The color to translate.
  * @return			A guint32
  */
-guint32 SetBG::GdkColorToUint32(const Gdk::Color col)
+guint32 SetBG::GdkColorToUint32(const Gdk::RGBA col)
 {
 	guint32 ret = 0x00000000;
-	ret |= ((unsigned int)(col.get_red_p() * 255) << 24);
-	ret |= ((unsigned int)(col.get_green_p() * 255) << 16);
-	ret |= ((unsigned int)(col.get_blue_p() * 255) << 8);
+	ret |= ((unsigned int)(col.get_red_u() / 65535.0 * 255) << 24);
+	ret |= ((unsigned int)(col.get_green_u() / 65535.0 * 255) << 16);
+	ret |= ((unsigned int)(col.get_blue_u() / 65535.0 * 255) << 8);
 
 	// alpha should always be full (this caused ticket 4)
 	ret |= 255;
@@ -635,7 +635,7 @@ void SetBG::restore_bgs()
     std::vector<Glib::ustring> displist;
 	Glib::ustring file, display;
 	SetBG::SetMode mode;
-	Gdk::Color bgcolor;
+	Gdk::RGBA bgcolor("#000000");
 
     // saving of pixmaps is for interactive only
     disable_pixmap_save();
@@ -703,7 +703,7 @@ Glib::RefPtr<Gdk::Display> SetBG::get_display(const Glib::ustring& disp)
  * @param	bgcolor	The background color for modes that do not cover entire portions
  * @return			If it went smoothly
  */
-bool SetBG::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gdk::Color bgcolor)
+bool SetBG::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gdk::RGBA bgcolor)
 {
     gint winx,winy,winw,winh,wind;
 	gint tarx, tary, tarw, tarh;
@@ -782,7 +782,7 @@ bool SetBG::get_target_dimensions(Glib::ustring& disp, gint winx, gint winy, gin
 /**
  * Creates a resized pixbuf given the mode, bgcolor, and target size.
  */
-Glib::RefPtr<Gdk::Pixbuf> SetBG::make_resized_pixbuf(Glib::RefPtr<Gdk::Pixbuf> pixbuf, SetBG::SetMode mode, Gdk::Color bgcolor, gint tarw, gint tarh)
+Glib::RefPtr<Gdk::Pixbuf> SetBG::make_resized_pixbuf(Glib::RefPtr<Gdk::Pixbuf> pixbuf, SetBG::SetMode mode, Gdk::RGBA bgcolor, gint tarw, gint tarh)
 {
     Glib::RefPtr<Gdk::Pixbuf> outpixbuf;
 
@@ -790,7 +790,7 @@ Glib::RefPtr<Gdk::Pixbuf> SetBG::make_resized_pixbuf(Glib::RefPtr<Gdk::Pixbuf> p
     // have to do it anyway.
     // composite_color_simple wants 0xRRGGBB; build it from the color itself
     // instead of an allocated pixel value (there are no colormaps in GTK3).
-    guint32 rgb = ((bgcolor.get_red() >> 8) << 16) | ((bgcolor.get_green() >> 8) << 8) | (bgcolor.get_blue() >> 8);
+    guint32 rgb = ((bgcolor.get_red_u() >> 8) << 16) | ((bgcolor.get_green_u() >> 8) << 8) | (bgcolor.get_blue_u() >> 8);
     pixbuf = pixbuf->composite_color_simple(pixbuf->get_width(),
             pixbuf->get_height(), Gdk::INTERP_NEAREST, 255, 1, rgb, rgb);
 
@@ -1227,7 +1227,7 @@ bool SetBGXinerama::get_target_dimensions(Glib::ustring& disp, gint winx, gint w
  *
  * Simply calls gconftool-2 for now, until we find a better way to do it.
  */
-bool SetBGGnome::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gdk::Color bgcolor)
+bool SetBGGnome::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gdk::RGBA bgcolor)
 {
     Glib::ustring strmode;
     switch(mode) {
@@ -1245,8 +1245,8 @@ bool SetBGGnome::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, G
 
     settings->set_string("picture-uri", iofile->get_uri());
     settings->set_string("picture-options", strmode);
-    settings->set_string("primary-color", bgcolor.to_string());
-    settings->set_string("secondary-color", bgcolor.to_string());
+    settings->set_string("primary-color", Util::color_to_string_16bit(bgcolor));
+    settings->set_string("secondary-color", Util::color_to_string_16bit(bgcolor));
 
     set_show_desktop();
 
@@ -1367,7 +1367,7 @@ bool SetBGNemo::save_to_config()
  * **************************************************************************
  */
 
-bool SetBGPcmanfm::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gdk::Color bgcolor)
+bool SetBGPcmanfm::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gdk::RGBA bgcolor)
 {
 	Atom ret_type;
     int ret_format;
@@ -1587,7 +1587,7 @@ bool SetBGPcmanfm::save_to_config()
  * **************************************************************************
  */
 
-bool SetBGXFCE::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gdk::Color bgcolor) {
+bool SetBGXFCE::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gdk::RGBA bgcolor) {
     Glib::ustring strmode = "1";
 	switch(mode) {
 		case SetBG::SET_CENTER:     strmode = "1"; break;
@@ -1643,11 +1643,11 @@ bool SetBGXFCE::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gd
     params.push_back(std::string("--type"));
     params.push_back(std::string("uint"));
     params.push_back(std::string("-s"));
-    params.push_back(Glib::ustring::compose("%1", bgcolor.get_red()));     // r
+    params.push_back(Glib::ustring::compose("%1", bgcolor.get_red_u()));     // r
     params.push_back(std::string("-s"));
-    params.push_back(Glib::ustring::compose("%1", bgcolor.get_green()));     // g
+    params.push_back(Glib::ustring::compose("%1", bgcolor.get_green_u()));     // g
     params.push_back(std::string("-s"));
-    params.push_back(Glib::ustring::compose("%1", bgcolor.get_blue()));     // b
+    params.push_back(Glib::ustring::compose("%1", bgcolor.get_blue_u()));     // b
     params.push_back(std::string("-s"));
     params.push_back(std::string("65535")); // a
     call_xfconf(disp, std::string("color1"), params);

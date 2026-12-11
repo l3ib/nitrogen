@@ -600,7 +600,7 @@ void Thumbview::load_map_setbgs()
     {
         Glib::ustring file;
         SetBG::SetMode mode;
-        Gdk::Color bgcolor;
+        Gdk::RGBA bgcolor("#000000");
 
         ret = Config::get_instance()->get_bg(*i, file, mode, bgcolor);
         if (!ret)

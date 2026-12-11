@@ -189,7 +189,7 @@ void NWindow::apply_bg () {
 
     SetBG::SetMode mode = SetBG::string_to_mode( this->select_mode.get_active_data() );
     Glib::ustring thedisp = this->select_display.get_active_data();
-    Gdk::Color bgcolor = this->button_bgcolor.get_color();
+    Gdk::RGBA bgcolor = this->button_bgcolor.get_rgba();
 
     // save
     if (saveToConfig)
@@ -285,7 +285,7 @@ bool NWindow::set_bg(const Glib::ustring file) {
 	// get the data from the active items
 	SetBG::SetMode mode   = SetBG::string_to_mode(this->select_mode.get_active_data());
 	Glib::ustring thedisp = this->select_display.get_active_data();
-	Gdk::Color bgcolor    = this->button_bgcolor.get_color();
+	Gdk::RGBA bgcolor    = this->button_bgcolor.get_rgba();
 
 	// set it
     bg_setter->set_bg(thedisp, file, mode, bgcolor);
@@ -378,7 +378,7 @@ void NWindow::set_default_selections()
     if(cfg->get_bg_groups(cfg_displays))
     {
         SetBG::SetMode m;
-        Gdk::Color c;
+        Gdk::RGBA c("#000000");
         Glib::ustring default_selection;
         Glib::ustring file;
 
@@ -407,7 +407,7 @@ void NWindow::set_default_selections()
         }
 
         // set em!
-        button_bgcolor.set_color(c);
+        button_bgcolor.set_rgba(c);
         select_mode.select_value( SetBG::mode_to_string(m) );
 
         // iterate through filename list

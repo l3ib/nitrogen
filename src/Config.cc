@@ -111,10 +111,10 @@ std::string Config::get_file(const Glib::ustring filename) const
  * @param	disp	The display string to use
  * @param	file	Returns the file thats in there
  * @param	mode	Returns the mode thats in there
- * @param	bgcolor	Returns the bg color thats in there, if any, or a default Gdk::Color if none
+ * @param	bgcolor	Returns the bg color thats in there, if any, or a default Gdk::RGBA if none
  * @return			If it could find the entry
  */
-bool Config::get_bg(const Glib::ustring disp, Glib::ustring &file, SetBG::SetMode &mode, Gdk::Color &bgcolor) {
+bool Config::get_bg(const Glib::ustring disp, Glib::ustring &file, SetBG::SetMode &mode, Gdk::RGBA &bgcolor) {
 
     Glib::ustring cfgfile = get_bg_config_file();
     if (cfgfile.empty())
@@ -198,7 +198,7 @@ bool Config::get_bg(const Glib::ustring disp, Glib::ustring &file, SetBG::SetMod
  * @param	bgcolor	The background color, ignored depending on mode
  * @return			Success
  */
-bool Config::set_bg(const Glib::ustring disp, const Glib::ustring file, const SetBG::SetMode mode, const Gdk::Color bgcolor) {
+bool Config::set_bg(const Glib::ustring disp, const Glib::ustring file, const SetBG::SetMode mode, const Gdk::RGBA bgcolor) {
 
 	if ( ! Config::check_dir() )
 		return false;
