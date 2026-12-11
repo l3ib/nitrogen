@@ -21,20 +21,21 @@ dnl Our depend list
 dnl
 
 GLIB2_VERSION=2.6.0
-GTK2_VERSION=2.10.0
-GTKMM2_VERSION=2.10.0
+GTK3_VERSION=3.22.0
+GTKMM3_VERSION=3.22.0
 GTHREAD2_VERSION=2.6.0
 
 AC_SUBST([GLIB2_VERSION])
-AC_SUBST([GTK2_VERSION])
+AC_SUBST([GTK3_VERSION])
 
 PKG_CHECK_MODULES([GLIB2], [glib-2.0 >= $GLIB2_VERSION])
-PKG_CHECK_MODULES([GTK2], [gtk+-2.0 >= $GTK2_VERSION])
-PKG_CHECK_MODULES([GTKMM2], [gtkmm-2.4 >= $GTKMM2_VERSION])
+PKG_CHECK_MODULES([GTK3], [gtk+-3.0 >= $GTK3_VERSION])
+PKG_CHECK_MODULES([GTKMM3], [gtkmm-3.0 >= $GTKMM3_VERSION])
 PKG_CHECK_MODULES([GTHREAD2], [gthread-2.0 >= $GTHREAD2_VERSION])
+PKG_CHECK_MODULES([CAIRO_XLIB], [cairo-xlib])
 
-NITROGEN_LIBS="$GLIB2_LIBS $GTK2_LIBS $GTKMM2_LIBS $GTHREAD2_LIBS"
-NITROGEN_CFLAGS="$GLIB2_CFLAGS $GTK2_CFLAGS $GTKMM2_CFLAGS $GTHREAD2_CFLAGS"
+NITROGEN_LIBS="$GLIB2_LIBS $GTK3_LIBS $GTKMM3_LIBS $GTHREAD2_LIBS $CAIRO_XLIB_LIBS"
+NITROGEN_CFLAGS="$GLIB2_CFLAGS $GTK3_CFLAGS $GTKMM3_CFLAGS $GTHREAD2_CFLAGS $CAIRO_XLIB_CFLAGS"
 
 dnl apparantly we have to check for X11 now
 AC_CHECK_LIB(X11, XOpenDisplay, [NITROGEN_LIBS="$NITROGEN_LIBS -lX11"])
@@ -82,6 +83,19 @@ if test x$enable_xinerama = xyes; then
 					[enable_xinerama=no])
 fi
 
+# Hide deprecated GLib/GTK/gtkmm APIs, so that using one is a compile error.
+# Off by default: a future library release may deprecate something nitrogen
+# uses, and that must not break the build for users and packagers.
+AC_ARG_ENABLE([deprecation-checks],
+	[AS_HELP_STRING([--enable-deprecation-checks],
+		[fail the build on deprecated GLib/GTK/gtkmm APIs, for developers (default: disabled)])],
+	[enable_deprecation_checks=$enableval], [enable_deprecation_checks=no])
+
+if test x$enable_deprecation_checks = xyes; then
+	NITROGEN_CFLAGS="$NITROGEN_CFLAGS -DG_DISABLE_DEPRECATED -DGDK_PIXBUF_DISABLE_DEPRECATED -DGDK_DISABLE_DEPRECATED -DGTK_DISABLE_DEPRECATED"
+	NITROGEN_CFLAGS="$NITROGEN_CFLAGS -DGLIBMM_DISABLE_DEPRECATED -DGIOMM_DISABLE_DEPRECATED -DGDKMM_DISABLE_DEPRECATED -DGTKMM_DISABLE_DEPRECATED"
+fi
+
 AC_SUBST([NITROGEN_LIBS])
 AC_SUBST([NITROGEN_CFLAGS])
 
@@ -110,6 +124,12 @@ if test x$enable_xinerama = xyes; then
 	echo "xinerama support ............ enabled"
 else
 	echo "xinerama support ............ disabled"
+fi
+
+if test x$enable_deprecation_checks = xyes; then
+	echo "deprecation checks .......... enabled"
+else
+	echo "deprecation checks .......... disabled"
 fi
 
 echo ""

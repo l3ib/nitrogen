@@ -152,15 +152,16 @@ class Thumbview : public Gtk::ScrolledWindow {
         void set_selected(const Gtk::TreePath&, Gtk::TreeModel::const_iterator*);
         sigc::signal<void, const Gtk::TreePath&> signal_selected;
 
-        const Glib::TimeVal& get_last_loaded_time()
+        // monotonic time in microseconds (g_get_monotonic_time)
+        gint64 get_last_loaded_time()
             { return m_last_loaded_time; }
 
 	protected:
 
-        Glib::TimeVal m_last_loaded_time;
+        gint64 m_last_loaded_time = 0;
 
         void update_last_loaded_time()
-            { m_last_loaded_time.assign_current_time(); }
+            { m_last_loaded_time = g_get_monotonic_time(); }
 
         void sighandle_iview_activated(const Gtk::TreePath& path);
         void sighandle_view_activated(const Gtk::TreePath& path, Gtk::TreeViewColumn *column);

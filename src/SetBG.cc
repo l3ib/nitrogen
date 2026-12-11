@@ -342,7 +342,7 @@ SetBG::RootWindowData SetBG::check_window_type(Display *display, Window window)
  * @param	winh	Height of the window
  * @param	bgcolor	Background color (Unused)
  */
-Glib::RefPtr<Gdk::Pixbuf> SetBG::make_scale(const Glib::RefPtr<Gdk::Pixbuf> orig, const gint winw, const gint winh, Gdk::Color bgcolor) {
+Glib::RefPtr<Gdk::Pixbuf> SetBG::make_scale(const Glib::RefPtr<Gdk::Pixbuf> orig, const gint winw, const gint winh, Gdk::RGBA bgcolor) {
 	Glib::RefPtr<Gdk::Pixbuf> retval = orig->scale_simple(winw, winh, Gdk::INTERP_BILINEAR);
 	return retval;
 }
@@ -355,7 +355,7 @@ Glib::RefPtr<Gdk::Pixbuf> SetBG::make_scale(const Glib::RefPtr<Gdk::Pixbuf> orig
  * @param	winh	Height of the window
  * @param	bgcolor	Background color (Unused)
  */
-Glib::RefPtr<Gdk::Pixbuf> SetBG::make_tile(const Glib::RefPtr<Gdk::Pixbuf> orig, const gint winw, const gint winh, Gdk::Color bgcolor) {
+Glib::RefPtr<Gdk::Pixbuf> SetBG::make_tile(const Glib::RefPtr<Gdk::Pixbuf> orig, const gint winw, const gint winh, Gdk::RGBA bgcolor) {
 	// copy and resize (mainly just resize :)
 	Glib::RefPtr<Gdk::Pixbuf> retval = orig->scale_simple(winw, winh, Gdk::INTERP_NEAREST);
 
@@ -367,7 +367,8 @@ Glib::RefPtr<Gdk::Pixbuf> SetBG::make_tile(const Glib::RefPtr<Gdk::Pixbuf> orig,
 	// copy across horizontally first
 	unsigned iterations = (unsigned)ceil((double)winw / (double)orig_width);
 	for (count = 0; count < iterations; count++) {
-		orig->copy_area(0, 0, ((count + 1) * orig_width) > winw ? orig_width - (((count+1) * orig_width) - winw) : orig_width, orig_height, retval, count * orig_width, 0);
+		// clip the height too: an image taller than the target would make copy_area fail
+		orig->copy_area(0, 0, ((count + 1) * orig_width) > winw ? orig_width - (((count+1) * orig_width) - winw) : orig_width, std::min(orig_height, winh), retval, count * orig_width, 0);
 	}
 
 	// now vertically
@@ -388,7 +389,7 @@ Glib::RefPtr<Gdk::Pixbuf> SetBG::make_tile(const Glib::RefPtr<Gdk::Pixbuf> orig,
  * @param	winh	Height of the window
  * @param	bgcolor	Background color
  */
-Glib::RefPtr<Gdk::Pixbuf> SetBG::make_center(const Glib::RefPtr<Gdk::Pixbuf> orig, const gint winw, const gint winh, Gdk::Color bgcolor) {
+Glib::RefPtr<Gdk::Pixbuf> SetBG::make_center(const Glib::RefPtr<Gdk::Pixbuf> orig, const gint winw, const gint winh, Gdk::RGBA bgcolor) {
 
 	Glib::RefPtr<Gdk::Pixbuf> retval = Gdk::Pixbuf::create(	orig->get_colorspace(),
 															orig->get_has_alpha(),
@@ -430,7 +431,7 @@ Glib::RefPtr<Gdk::Pixbuf> SetBG::make_center(const Glib::RefPtr<Gdk::Pixbuf> ori
  * @param	winh	Height of the window
  * @param	bgcolor	Background color
  */
-Glib::RefPtr<Gdk::Pixbuf> SetBG::make_zoom(const Glib::RefPtr<Gdk::Pixbuf> orig, const gint winw, const gint winh, Gdk::Color bgcolor) {
+Glib::RefPtr<Gdk::Pixbuf> SetBG::make_zoom(const Glib::RefPtr<Gdk::Pixbuf> orig, const gint winw, const gint winh, Gdk::RGBA bgcolor) {
 
 	int x, y, resx, resy;
 	x = y = 0;
@@ -487,7 +488,7 @@ Glib::RefPtr<Gdk::Pixbuf> SetBG::make_zoom(const Glib::RefPtr<Gdk::Pixbuf> orig,
  * @param	winh	Height of the window
  * @param	bgcolor	Background color
  */
-Glib::RefPtr<Gdk::Pixbuf> SetBG::make_zoom_fill(const Glib::RefPtr<Gdk::Pixbuf> orig, const gint winw, const gint winh, Gdk::Color bgcolor) {
+Glib::RefPtr<Gdk::Pixbuf> SetBG::make_zoom_fill(const Glib::RefPtr<Gdk::Pixbuf> orig, const gint winw, const gint winh, Gdk::RGBA bgcolor) {
 
 	int x, y, w, h;
 
@@ -583,17 +584,17 @@ SetBG::SetMode SetBG::string_to_mode( const Glib::ustring str ) {
 }
 
 /**
- * Transforms the passed Gdk::Color object to a guint32.  Used for filling a Gdk::Pixbuf.
+ * Transforms the passed Gdk::RGBA object to a guint32.  Used for filling a Gdk::Pixbuf.
  *
  * @param	col		The color to translate.
  * @return			A guint32
  */
-guint32 SetBG::GdkColorToUint32(const Gdk::Color col)
+guint32 SetBG::GdkColorToUint32(const Gdk::RGBA col)
 {
 	guint32 ret = 0x00000000;
-	ret |= ((unsigned int)(col.get_red_p() * 255) << 24);
-	ret |= ((unsigned int)(col.get_green_p() * 255) << 16);
-	ret |= ((unsigned int)(col.get_blue_p() * 255) << 8);
+	ret |= ((unsigned int)(col.get_red_u() / 65535.0 * 255) << 24);
+	ret |= ((unsigned int)(col.get_green_u() / 65535.0 * 255) << 16);
+	ret |= ((unsigned int)(col.get_blue_u() / 65535.0 * 255) << 8);
 
 	// alpha should always be full (this caused ticket 4)
 	ret |= 255;
@@ -629,12 +630,12 @@ SetBG::SetMode SetBG::get_real_mode(const Glib::RefPtr<Gdk::Pixbuf> pixbuf, cons
     return mode;
 }
 
-void SetBG::restore_bgs()
+bool SetBG::restore_bgs()
 {
     std::vector<Glib::ustring> displist;
 	Glib::ustring file, display;
 	SetBG::SetMode mode;
-	Gdk::Color bgcolor;
+	Gdk::RGBA bgcolor("#000000");
 
     // saving of pixmaps is for interactive only
     disable_pixmap_save();
@@ -644,8 +645,11 @@ void SetBG::restore_bgs()
     if (cfg->get_bg_groups(displist) == false) {
         // @TODO exception??
         std::cerr << _("Could not get bg groups from config file.") << std::endl;
-        return;
+        return false;
     }
+
+    // keep restoring the other displays after an error, but report it
+    bool ok = true;
 
     std::vector<Glib::ustring> filtered_list;
     std::vector<Glib::ustring>::iterator i;
@@ -659,24 +663,30 @@ void SetBG::restore_bgs()
     // do we have a "full screen" item set?
     Glib::ustring fullscreen = this->get_fullscreen_key();
 
-    i = std::find_if(filtered_list.begin(), filtered_list.end(), std::bind2nd(std::equal_to<Glib::ustring>(), fullscreen));
+    i = std::find(filtered_list.begin(), filtered_list.end(), fullscreen);
 
     if (i == filtered_list.end()) {
         for (i = filtered_list.begin(); i != filtered_list.end(); i++)
         {
             if (cfg->get_bg(*i, file, mode, bgcolor)) {
-                this->set_bg((*i), file, mode, bgcolor);
+                if (!this->set_bg((*i), file, mode, bgcolor))
+                    ok = false;
             } else {
                 std::cerr << _("ERROR") << std::endl;
+                ok = false;
             }
         }
     } else {
         if (cfg->get_bg(*i, file, mode, bgcolor)) {
-            this->set_bg((*i), file, mode, bgcolor);
+            if (!this->set_bg((*i), file, mode, bgcolor))
+                ok = false;
         } else {
             std::cerr << _("ERROR") << std::endl;
+            ok = false;
         }
     }
+
+    return ok;
 }
 
 /**
@@ -702,67 +712,60 @@ Glib::RefPtr<Gdk::Display> SetBG::get_display(const Glib::ustring& disp)
  * @param	bgcolor	The background color for modes that do not cover entire portions
  * @return			If it went smoothly
  */
-bool SetBG::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gdk::Color bgcolor)
+bool SetBG::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gdk::RGBA bgcolor)
 {
     gint winx,winy,winw,winh,wind;
 	gint tarx, tary, tarw, tarh;
     Glib::RefPtr<Gdk::Display> _display = this->get_display(disp);
-    Glib::RefPtr<Gdk::Screen> screen;
-    Glib::RefPtr<Gdk::Window> window;
-    Glib::RefPtr<Gdk::GC> gc_;
-    Glib::RefPtr<Gdk::Colormap> colormap;
     Glib::RefPtr<Gdk::Pixbuf> pixbuf, outpixbuf;
-    Glib::RefPtr<Gdk::Pixmap> pixmap;
     Display *xdisp = GDK_DISPLAY_XDISPLAY(_display->gobj());
     Window xwin = DefaultRootWindow(xdisp);
-    Atom prop_root, prop_esetroot, type;
-    int format;
-    unsigned long length, after;
-    unsigned char *data_root, *data_esetroot;
 
-    // get the screen
-    screen = _display->get_default_screen();
-
-    // get window stuff
-    window = screen->get_root_window();
-    window->get_geometry(winx, winy, winw, winh, wind);
+    // get root window geometry and depth
+    // (plain Xlib, so this works the same with GTK2 and GTK3)
+    Window geom_root;
+    int geom_x, geom_y;
+    unsigned int geom_w, geom_h, geom_border, geom_depth;
+    XGetGeometry(xdisp, xwin, &geom_root, &geom_x, &geom_y, &geom_w, &geom_h, &geom_border, &geom_depth);
+    winx = geom_x;
+    winy = geom_y;
+    winw = geom_w;
+    winh = geom_h;
+    wind = geom_depth;
 
     // get target dimensions
     if (!get_target_dimensions(disp, winx, winy, winw, winh, tarx, tary, tarw, tarh))
         return false;
 
-    // create gc and colormap
-    gc_ = Gdk::GC::create(window);
-    colormap = screen->get_default_colormap();
-
-    // allocate bg color
-    colormap->alloc_color(bgcolor, false, true);
-
     // get or create pixmap - for xinerama, may use existing one to merge
     // this will delete the old pixmap if necessary
     // also sets shutdown mode if necessary
-    pixmap = this->get_or_create_pixmap(disp, _display, window, winw, winh, wind, colormap);
+    Pixmap xpm = this->get_or_create_pixmap(disp, _display, winw, winh, wind);
 
-    // get our pixbuf from the file
+    // get our pixbuf from the file; a file that is not a readable image
+    // throws Gdk::PixbufError, a missing one Glib::FileError
     try {
         pixbuf = Gdk::Pixbuf::create_from_file(file);
-    } catch (const Glib::FileError& e) {
+    } catch (const Glib::Error& e) {
         std::cerr << _("ERROR: Could not load file in bg set") << ": " << e.what() << "\n";
         return false;
     }
 
     outpixbuf = this->make_resized_pixbuf(pixbuf, mode, bgcolor, tarw, tarh);
 
-    // render it to the pixmap
-	pixmap->draw_pixbuf(gc_, outpixbuf, 0, 0, tarx, tary, tarw, tarh, Gdk::RGB_DITHER_NONE, 0, 0);
+    // render it to the pixmap with cairo
+    cairo_surface_t *surface = cairo_xlib_surface_create(xdisp, xpm,
+            DefaultVisual(xdisp, DefaultScreen(xdisp)), winw, winh);
+    cairo_t *cr = cairo_create(surface);
+    gdk_cairo_set_source_pixbuf(cr, outpixbuf->gobj(), tarx, tary);
+    cairo_rectangle(cr, tarx, tary, tarw, tarh);
+    cairo_fill(cr);
+    cairo_destroy(cr);
+    cairo_surface_finish(surface);
+    cairo_surface_destroy(surface);
 
     // set it via XLib
-    Pixmap xpm = GDK_PIXMAP_XID(pixmap->gobj());
-
     set_current_pixmap(_display, &xpm);
-
-    // cleanup
-	gc_.clear();
 
     // close down display
     _display->close();
@@ -789,15 +792,17 @@ bool SetBG::get_target_dimensions(Glib::ustring& disp, gint winx, gint winy, gin
 /**
  * Creates a resized pixbuf given the mode, bgcolor, and target size.
  */
-Glib::RefPtr<Gdk::Pixbuf> SetBG::make_resized_pixbuf(Glib::RefPtr<Gdk::Pixbuf> pixbuf, SetBG::SetMode mode, Gdk::Color bgcolor, gint tarw, gint tarh)
+Glib::RefPtr<Gdk::Pixbuf> SetBG::make_resized_pixbuf(Glib::RefPtr<Gdk::Pixbuf> pixbuf, SetBG::SetMode mode, Gdk::RGBA bgcolor, gint tarw, gint tarh)
 {
     Glib::RefPtr<Gdk::Pixbuf> outpixbuf;
 
     // apply the bg color to pixbuf here, because every make_ method would
     // have to do it anyway.
+    // composite_color_simple wants 0xRRGGBB; build it from the color itself
+    // instead of an allocated pixel value (there are no colormaps in GTK3).
+    guint32 rgb = ((bgcolor.get_red_u() >> 8) << 16) | ((bgcolor.get_green_u() >> 8) << 8) | (bgcolor.get_blue_u() >> 8);
     pixbuf = pixbuf->composite_color_simple(pixbuf->get_width(),
-            pixbuf->get_height(), Gdk::INTERP_NEAREST, 255, 1, bgcolor.get_pixel(),
-            bgcolor.get_pixel());
+            pixbuf->get_height(), Gdk::INTERP_NEAREST, 255, 1, rgb, rgb);
 
     // if automatic, figure out what mode we really want
     if (mode == SetBG::SET_AUTO)
@@ -842,9 +847,9 @@ Glib::RefPtr<Gdk::Pixbuf> SetBG::make_resized_pixbuf(Glib::RefPtr<Gdk::Pixbuf> p
  * It will delete the old pixmap if appropriate and set the proper close down
  * mode on the X display.
  */
-Glib::RefPtr<Gdk::Pixmap> SetBG::get_or_create_pixmap(Glib::ustring disp, Glib::RefPtr<Gdk::Display> _display, Glib::RefPtr<Gdk::Window> window, gint winw, gint winh, gint wind, Glib::RefPtr<Gdk::Colormap> colormap)
+Pixmap SetBG::get_or_create_pixmap(Glib::ustring disp, Glib::RefPtr<Gdk::Display> _display, gint winw, gint winh, gint wind)
 {
-    Glib::RefPtr<Gdk::Pixmap> pixmap;
+    Pixmap pixmap = None;
     Display *xdisp = GDK_DISPLAY_XDISPLAY(_display->gobj());
     Window xwin    = DefaultRootWindow(xdisp);
     Pixmap* xoldpm = get_current_pixmap(_display);
@@ -859,14 +864,16 @@ Glib::RefPtr<Gdk::Pixmap> SetBG::get_or_create_pixmap(Glib::ustring disp, Glib::
 
     if (xoldpm)
     {
-        // grab the old pixmap and ref it into a gdk pixmap
-        pixmap = Gdk::Pixmap::create(_display, *xoldpm);
+        // reuse the old pixmap
+        pixmap = *xoldpm;
 
         // check that this pixmap is the right size
-        int width, height;
-        pixmap->get_size(width, height);
+        Window geom_root;
+        int geom_x, geom_y;
+        unsigned int width, height, geom_border, depth;
+        XGetGeometry(xdisp, pixmap, &geom_root, &geom_x, &geom_y, &width, &height, &geom_border, &depth);
 
-        if ((width != winw) || (height != winh) || (pixmap->get_depth() != wind)) {
+        if (((gint)width != winw) || ((gint)height != winh) || ((gint)depth != wind)) {
             XKillClient(xdisp, *(xoldpm));
             xoldpm = NULL;
         }
@@ -874,26 +881,54 @@ Glib::RefPtr<Gdk::Pixmap> SetBG::get_or_create_pixmap(Glib::ustring disp, Glib::
 
     if (!xoldpm) {
         // we have to create it
-        pixmap = Gdk::Pixmap::create(window, winw, winh, wind);
+        pixmap = XCreatePixmap(xdisp, xwin, winw, winh, wind);
 
         // copy from the first pixmap, if it exists
         if (first_pixmaps.find(disp) != first_pixmaps.end()) {
-            Pixmap newxpm = GDK_PIXMAP_XID(pixmap->gobj());
-            Glib::RefPtr<Gdk::GC> gc_ = Gdk::GC::create(pixmap);
-            GC xgc = GDK_GC_XGC(gc_->gobj());
+            GC xgc = XCreateGC(xdisp, pixmap, 0, NULL);
 
             xoldpm = first_pixmaps[disp];
-            XCopyArea(xdisp, *xoldpm, newxpm, xgc, 0, 0, winw, winh, 0, 0);
+            XCopyArea(xdisp, *xoldpm, pixmap, xgc, 0, 0, winw, winh, 0, 0);
 
-            gc_.clear();
+            XFreeGC(xdisp, xgc);
         }
 
         // only set the mode if we never had an old pixmap to work with
         XSetCloseDownMode(xdisp, RetainPermanent);
     }
 
-    pixmap->set_colormap(colormap);
     return pixmap;
+}
+
+/**
+ * Checks that the given id names a pixmap that still exists.
+ *
+ * The root window properties can outlive their pixmap: a program that sets
+ * them without RetainPermanent loses the pixmap when it exits. The X server
+ * then hands the same id range to the next client, so the id may name one of
+ * that client's windows (or one of ours), and XKillClient() on it would kill
+ * that client. A window is not a pixmap, so reject anything that is a window
+ * or not a drawable at all.
+ */
+static bool is_live_pixmap(Glib::RefPtr<Gdk::Display> _display, Pixmap pixmap)
+{
+    Display *xdisp = GDK_DISPLAY_XDISPLAY(_display->gobj());
+    Window geom_root;
+    int geom_x, geom_y;
+    unsigned int width, height, border, depth;
+    XWindowAttributes attrs;
+
+    gdk_x11_display_error_trap_push(_display->gobj());
+    Status is_drawable = XGetGeometry(xdisp, pixmap, &geom_root, &geom_x, &geom_y, &width, &height, &border, &depth);
+    gdk_x11_display_error_trap_pop_ignored(_display->gobj());
+    if (!is_drawable)
+        return false;
+
+    gdk_x11_display_error_trap_push(_display->gobj());
+    Status is_window = XGetWindowAttributes(xdisp, pixmap, &attrs);
+    gdk_x11_display_error_trap_pop_ignored(_display->gobj());
+
+    return !is_window;
 }
 
 /**
@@ -917,7 +952,8 @@ Pixmap* SetBG::get_current_pixmap(Glib::RefPtr<Gdk::Display> _display)
         if (type == XA_PIXMAP) {
             XGetWindowProperty(xdisp, xwin, prop_esetroot, 0L, 1L, False, AnyPropertyType, &type, &format, &length, &after, &data_esetroot);
             if (data_root && data_esetroot)
-                if (type == XA_PIXMAP && *((Pixmap *) data_root) == *((Pixmap *) data_esetroot)) {
+                if (type == XA_PIXMAP && *((Pixmap *) data_root) == *((Pixmap *) data_esetroot)
+                        && is_live_pixmap(_display, *((Pixmap *) data_root))) {
                     xoldpm = (Pixmap*)data_root;
                 }
         }
@@ -992,8 +1028,9 @@ void SetBG::reset_first_pixmaps()
         if ((*i).second == current_pixmap)
            return;
 
-        // ok, they aren't the same. kill the current one
-        XKillClient(xdisp, *((Pixmap *) current_pixmap));
+        // ok, they aren't the same. kill the current one, if it still exists
+        if (current_pixmap)
+            XKillClient(xdisp, *((Pixmap *) current_pixmap));
 
         // set the first one back to the prop
         set_current_pixmap(_display, (*i).second);
@@ -1037,13 +1074,26 @@ std::map<Glib::ustring, Glib::ustring> SetBGXWindows::get_active_displays()
     Glib::RefPtr<Gdk::Display> disp = Gdk::DisplayManager::get()->get_default_display();
     std::map<Glib::ustring, Glib::ustring> map_displays;
 
-    for (int i=0; i < disp->get_n_screens(); i++) {
-        Glib::RefPtr<Gdk::Screen> screen = disp->get_screen(i);
-        std::ostringstream ostr;
-        ostr << _("Screen") << " " << i;
+    // In GTK3 a display has exactly one screen. Its key is the display name
+    // with the X screen number, e.g. ":0" -> ":0.0", built the same way as
+    // the deprecated Gdk::Screen::make_display_name() did, so the keys in
+    // existing configuration files still match.
+    Glib::RefPtr<Gdk::Screen> screen = disp->get_default_screen();
+    int screen_num = gdk_x11_screen_get_screen_number(screen->gobj());
 
-        map_displays[screen->make_display_name()] = ostr.str();
-    }
+    std::string name = disp->get_name();
+    std::string::size_type dot = name.rfind('.');
+    std::string::size_type colon = name.find(':');
+    if (dot != std::string::npos && (colon == std::string::npos || dot > colon))
+        name.erase(dot);
+
+    std::ostringstream key;
+    key << name << "." << screen_num;
+
+    std::ostringstream ostr;
+    ostr << _("Screen") << " " << 0;
+
+    map_displays[key.str()] = ostr.str();
 
     return map_displays;
 }
@@ -1233,7 +1283,7 @@ bool SetBGXinerama::get_target_dimensions(Glib::ustring& disp, gint winx, gint w
  *
  * Simply calls gconftool-2 for now, until we find a better way to do it.
  */
-bool SetBGGnome::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gdk::Color bgcolor)
+bool SetBGGnome::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gdk::RGBA bgcolor)
 {
     Glib::ustring strmode;
     switch(mode) {
@@ -1251,8 +1301,8 @@ bool SetBGGnome::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, G
 
     settings->set_string("picture-uri", iofile->get_uri());
     settings->set_string("picture-options", strmode);
-    settings->set_string("primary-color", bgcolor.to_string());
-    settings->set_string("secondary-color", bgcolor.to_string());
+    settings->set_string("primary-color", Util::color_to_string_16bit(bgcolor));
+    settings->set_string("secondary-color", Util::color_to_string_16bit(bgcolor));
 
     set_show_desktop();
 
@@ -1310,9 +1360,9 @@ Glib::ustring SetBGGnome::get_gsettings_key()
 void SetBGGnome::set_show_desktop()
 {
     Glib::RefPtr<Gio::Settings> settings = Gio::Settings::create(get_gsettings_key());
-    std::vector<Glib::ustring> keys = settings->list_keys();
+    Glib::RefPtr<Gio::SettingsSchema> schema = settings->property_settings_schema().get_value();
 
-    if (std::find(keys.begin(), keys.end(), Glib::ustring("draw-background")) != keys.end()) {
+    if (schema && schema->has_key("draw-background")) {
         try {
             settings->set_boolean("draw-background", true);
         } catch (...) {
@@ -1373,7 +1423,35 @@ bool SetBGNemo::save_to_config()
  * **************************************************************************
  */
 
-bool SetBGPcmanfm::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gdk::Color bgcolor)
+/**
+ * Reads a pcmanfm desktop-items-N.conf, lets 'change' modify it and saves it.
+ *
+ * pcmanfm writes this file only once the desktop settings are changed, so a
+ * missing file is started from scratch. A file that cannot be parsed or
+ * written is reported and left as it is.
+ *
+ * Returns true on success.
+ */
+template <typename F>
+static bool update_pcmanfm_config(const std::string& configfile, F change)
+{
+    Glib::KeyFile kf;
+    try {
+        if (Glib::file_test(configfile, Glib::FILE_TEST_EXISTS))
+            kf.load_from_file(configfile);
+
+        change(kf);
+
+        kf.save_to_file(configfile);
+    } catch (const Glib::Error& e) {
+        std::cerr << "ERROR: Could not update pcmanfm configuration file " << configfile << ": " << e.what() << "\n";
+        return false;
+    }
+
+    return true;
+}
+
+bool SetBGPcmanfm::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gdk::RGBA bgcolor)
 {
 	Atom ret_type;
     int ret_format;
@@ -1483,39 +1561,37 @@ bool SetBGPcmanfm::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode,
                     // read config file, set, save
                     std::string configfile = Glib::build_filename(Glib::get_user_config_dir(), "pcmanfm", profileName, Glib::ustring::compose("desktop-items-%1.conf", i->first));
 
-                    Glib::KeyFile kf;
-                    kf.load_from_file(configfile);
+                    bool ok = update_pcmanfm_config(configfile, [&](Glib::KeyFile& kf) {
+                        kf.set_string("*", "wallpaper_mode", "screen");
+                        kf.set_string("*", "wallpaper_common", "1");
+                        kf.set_string("*", "wallpaper", file);
+                        kf.set_string("*", "desktop_bg", Util::color_to_string(bgcolor));
 
-                    kf.set_string("*", "wallpaper_mode", "screen");
-                    kf.set_string("*", "wallpaper_common", "1");
-                    kf.set_string("*", "wallpaper", file);
-                    kf.set_string("*", "desktop_bg", Util::color_to_string(bgcolor));
-
-                    if (kf.has_key("*", "wallpapers_configured"))
-                        kf.remove_key("*", "wallpapers_configured");
-                    if (kf.has_key("*", "wallpaper0"))
-                        kf.remove_key("*", "wallpaper0");
-
-                    kf.save_to_file(configfile);
+                        if (kf.has_key("*", "wallpapers_configured"))
+                            kf.remove_key("*", "wallpapers_configured");
+                        if (kf.has_key("*", "wallpaper0"))
+                            kf.remove_key("*", "wallpaper0");
+                    });
+                    if (!ok)
+                        return false;
                 }
 
             } else {
                 // read config file, set, save
                 std::string configfile = Glib::build_filename(Glib::get_user_config_dir(), "pcmanfm", profileName, Glib::ustring::compose("desktop-items-%1.conf", disp));
 
-                Glib::KeyFile kf;
-                kf.load_from_file(configfile);
+                bool ok = update_pcmanfm_config(configfile, [&](Glib::KeyFile& kf) {
+                    kf.set_string("*", "wallpaper_mode", strmode);
+                    kf.set_string("*", "wallpaper_common", "0");
+                    kf.set_string("*", "wallpapers_configured", "1");
+                    kf.set_string("*", "wallpaper0", file);
+                    kf.set_string("*", "desktop_bg", Util::color_to_string(bgcolor));
 
-                kf.set_string("*", "wallpaper_mode", strmode);
-                kf.set_string("*", "wallpaper_common", "0");
-                kf.set_string("*", "wallpapers_configured", "1");
-                kf.set_string("*", "wallpaper0", file);
-                kf.set_string("*", "desktop_bg", Util::color_to_string(bgcolor));
-
-                if (kf.has_key("*", "wallpaper"))
-                    kf.remove_key("*", "wallpaper");
-
-                kf.save_to_file(configfile);
+                    if (kf.has_key("*", "wallpaper"))
+                        kf.remove_key("*", "wallpaper");
+                });
+                if (!ok)
+                    return false;
             }
 
             // send USR1 to pcmanfm
@@ -1545,15 +1621,12 @@ std::map<Glib::ustring, Glib::ustring> SetBGPcmanfm::get_active_displays()
 
     map_displays[this->get_fullscreen_key()] = _("Full Screen");
 
-    for (int i=0; i < disp->get_n_screens(); i++) {
-        Glib::RefPtr<Gdk::Screen> screen = disp->get_screen(i);
+    // GTK3 has one screen per display, so the monitors can be taken from it directly
+    for (int j=0; j < disp->get_n_monitors(); j++) {
+        std::ostringstream ostr;
+        ostr << _("Screen") << " " << j;
 
-        for (int j=0; j < screen->get_n_monitors(); j++) {
-            std::ostringstream ostr;
-            ostr << _("Screen") << " " << j;
-
-            map_displays[this->make_display_key(j)] = ostr.str();
-        }
+        map_displays[this->make_display_key(j)] = ostr.str();
     }
 
     return map_displays;
@@ -1593,7 +1666,7 @@ bool SetBGPcmanfm::save_to_config()
  * **************************************************************************
  */
 
-bool SetBGXFCE::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gdk::Color bgcolor) {
+bool SetBGXFCE::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gdk::RGBA bgcolor) {
     Glib::ustring strmode = "1";
 	switch(mode) {
 		case SetBG::SET_CENTER:     strmode = "1"; break;
@@ -1649,11 +1722,11 @@ bool SetBGXFCE::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gd
     params.push_back(std::string("--type"));
     params.push_back(std::string("uint"));
     params.push_back(std::string("-s"));
-    params.push_back(Glib::ustring::compose("%1", bgcolor.get_red()));     // r
+    params.push_back(Glib::ustring::compose("%1", bgcolor.get_red_u()));     // r
     params.push_back(std::string("-s"));
-    params.push_back(Glib::ustring::compose("%1", bgcolor.get_green()));     // g
+    params.push_back(Glib::ustring::compose("%1", bgcolor.get_green_u()));     // g
     params.push_back(std::string("-s"));
-    params.push_back(Glib::ustring::compose("%1", bgcolor.get_blue()));     // b
+    params.push_back(Glib::ustring::compose("%1", bgcolor.get_blue_u()));     // b
     params.push_back(std::string("-s"));
     params.push_back(std::string("65535")); // a
     call_xfconf(disp, std::string("color1"), params);
@@ -1733,7 +1806,10 @@ std::map<Glib::ustring, Glib::ustring> SetBGXFCE::get_active_displays()
 
     for (std::vector<std::string>::const_iterator i = lines.begin(); i != lines.end(); i++) {
 
-        bool ok = rMonitor->match(*i, info);
+        // MatchInfo keeps a pointer to the matched string instead of a copy,
+        // so it must outlive info: don't let match() convert *i to a temporary
+        Glib::ustring line = *i;
+        bool ok = rMonitor->match(line, info);
         if (ok) {
             std::string monitorNum = info.fetch(1);
 

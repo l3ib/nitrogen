@@ -34,16 +34,13 @@ class NPrefsWindow : public Gtk::Dialog
     protected:
         virtual void on_response(int response_id);
     protected:
-        Gtk::VBox m_vbox_view;
-        Gtk::VBox m_vbox_dirs;
-        Gtk::VBox m_vbox_sort;
-        Gtk::HBox m_hbox_dirbtns;
+        Gtk::Box m_vbox_view {Gtk::ORIENTATION_VERTICAL};
+        Gtk::Box m_vbox_dirs {Gtk::ORIENTATION_VERTICAL};
+        Gtk::Box m_vbox_sort {Gtk::ORIENTATION_VERTICAL};
+        Gtk::Box m_hbox_dirbtns {Gtk::ORIENTATION_HORIZONTAL};
         Gtk::Frame m_frame_view;
         Gtk::Frame m_frame_dirs;
         Gtk::Frame m_frame_sort;
-        Gtk::Alignment m_align_view;
-        Gtk::Alignment m_align_dirs;
-        Gtk::Alignment m_align_sort;
         Gtk::RadioButton m_rb_view_icon;
         Gtk::RadioButton m_rb_view_icon_caps;
         Gtk::RadioButton m_rb_view_list;

@@ -115,7 +115,6 @@ Thumbview::Thumbview()
 	view.set_model (store);
 	view.set_headers_visible (FALSE);
 	view.set_fixed_height_mode (TRUE);
-	view.set_rules_hint (TRUE);
     view.signal_row_activated().connect(sigc::mem_fun(*this, &Thumbview::sighandle_view_activated));
 
 	// set cell renderer proprties
@@ -304,12 +303,8 @@ bool Thumbview::select(const Gtk::TreeModel::iterator *iter)
 {
     Gtk::TreeModel::Path path(*iter);
 
-    Glib::TimeVal curtime;
-    curtime.assign_current_time();
-
-    // make sure we've given it enough time
-    curtime.subtract(m_last_loaded_time);
-    if (curtime.as_double() < 0.1)
+    // make sure we've given it enough time (0.1 s since the last thumbnail)
+    if (g_get_monotonic_time() - m_last_loaded_time < G_USEC_PER_SEC / 10)
         return true;
 
 
@@ -393,7 +388,16 @@ void Thumbview::load_cache_images()
 			g_async_queue_push(this->aqueue_createthumbs,(gpointer)p);
 		} else {
 			// load thumb
-			Glib::RefPtr<Gdk::Pixbuf> pb = Gdk::Pixbuf::create_from_file(this->cache_file(file));
+			Glib::RefPtr<Gdk::Pixbuf> pb;
+			try {
+				pb = Gdk::Pixbuf::create_from_file(cachefile);
+			} catch (const Glib::Error& e) {
+				// a damaged cache file must not stop this thread: treat it
+				// as missing, so the thumbnail gets created again
+				g_warning("Ignoring unreadable thumbnail %s: %s", cachefile.c_str(), e.what().c_str());
+				g_async_queue_push(this->aqueue_createthumbs, (gpointer)p);
+				continue;
+			}
 
 			// resize if we need to
 			if (pb->get_width() > 100 || pb->get_height() > 80)
@@ -422,7 +426,7 @@ void Thumbview::load_cache_images()
 
 			if (get_fdo_thumbnail_mtime(pb) < get_file_mtime(file)) {
 				// the thumbnail is old. we need to make a new one.
-				pb.clear();
+				pb.reset();
 				g_async_queue_push(this->aqueue_createthumbs,(gpointer)p);
 			} else {
 				// display it
@@ -442,7 +446,6 @@ void Thumbview::load_cache_images()
 
 	g_async_queue_unref(this->aqueue_loadthumbs);
 	g_async_queue_unref(this->aqueue_donethumbs);
-	throw Glib::Thread::Exit();
 }
 
 /**
@@ -477,7 +480,7 @@ void Thumbview::create_cache_images()
 		}
 
 		// create required fd.o png tags
-		std::list<Glib::ustring> opts, vals;
+		std::vector<Glib::ustring> opts, vals;
 		opts.push_back(Glib::ustring("tEXt::Thumb::URI"));
 		vals.push_back(Glib::filename_to_uri(file));
 
@@ -491,7 +494,17 @@ void Thumbview::create_cache_images()
 
 		delete [] bufout;
 
-		thumb->save(cachefile, "png", opts, vals);
+		// failing to cache the thumbnail (e.g. read-only cache directory)
+		// must not stop this thread; show the thumbnail anyway
+		try {
+			thumb->save(cachefile, "png", opts, vals);
+		} catch (const Glib::Error& e) {
+			static bool warned = false;
+			if (!warned) {
+				g_warning("Cannot save thumbnails to the cache: %s", e.what().c_str());
+				warned = true;
+			}
+		}
 
         Util::program_log("create_cache_images(): - Finished caching file %s\n", file.c_str());
 
@@ -510,7 +523,6 @@ void Thumbview::create_cache_images()
 
 	g_async_queue_unref(this->aqueue_createthumbs);
 	g_async_queue_unref(this->aqueue_donethumbs);
-	throw Glib::Thread::Exit();
 }
 
 void Thumbview::handle_dispatch_thumb() {
@@ -588,7 +600,7 @@ void Thumbview::load_map_setbgs()
     {
         Glib::ustring file;
         SetBG::SetMode mode;
-        Gdk::Color bgcolor;
+        Gdk::RGBA bgcolor("#000000");
 
         ret = Config::get_instance()->get_bg(*i, file, mode, bgcolor);
         if (!ret)
@@ -606,8 +618,31 @@ void Thumbview::load_map_setbgs()
  */
 void Thumbview::set_selected(const Gtk::TreePath& path, Gtk::TreeModel::const_iterator *iter)
 {
-    // visually select
-    this->select(new Gtk::TreeModel::const_iterator(*iter));
+    // Select right away, so that Apply uses this image even while thumbnails
+    // are still loading. Calling select() here would do nothing (and leak the
+    // iterator) within 0.1 s of a loaded thumbnail.
+    if (m_curmode == ICON)
+        iview.select_path(path);
+    else
+        view.get_selection()->select(*iter);
+
+    // Scrolling to it is reliable only once thumbnails stop arriving (see
+    // select()), so do that from a timeout, to whatever is selected by then:
+    // the user may have picked another image meanwhile.
+    Glib::signal_timeout().connect([this]() {
+        if (g_get_monotonic_time() - m_last_loaded_time < G_USEC_PER_SEC / 10)
+            return true;
+
+        Gtk::TreeModel::iterator sel = get_selected();
+        if (sel) {
+            Gtk::TreeModel::Path selpath(sel);
+            if (m_curmode == ICON)
+                iview.scroll_to_path(selpath, true, 0.5, 0.5);
+            else
+                view.scroll_to_row(selpath, 0.5);
+        }
+        return false;
+    }, 100);
 
     // now activate
     if (m_curmode == ICON)
@@ -623,7 +658,7 @@ Gtk::TreeModel::iterator Thumbview::get_selected()
 {
     if (m_curmode == ICON)
     {
-        std::list<Gtk::TreePath> selected = iview.get_selected_items();
+        std::vector<Gtk::TreePath> selected = iview.get_selected_items();
         if (selected.size() == 0)
             return store->children().end();
 

@@ -28,17 +28,40 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 //#include "gettext.h"
 //#include <inti/i18n.h>
 #include "gcs-i18n.h"
+#include <thread>
+#include <iostream>
 
-void restore_bgs(SetBG* bg_setter)
+/**
+ * Runs func(view) in a detached background thread. An exception leaving the
+ * thread is reported and ends only that thread (as Glib::Thread used to do),
+ * instead of std::terminate() taking the whole program down.
+ */
+static void start_thread(void (Thumbview::*func)(), Thumbview *view)
 {
-	Util::program_log("entering restore_bgs()");
-	bg_setter->restore_bgs();
-	while( Gtk::Main::events_pending() )
-	   Gtk::Main::iteration();
-	Util::program_log("leaving restore_bgs()");
+	std::thread([func, view]() {
+		try {
+			(view->*func)();
+		} catch (const Glib::Exception& e) {
+			std::cerr << "nitrogen: unhandled exception in a thumbnail thread: " << e.what() << std::endl;
+		} catch (const std::exception& e) {
+			std::cerr << "nitrogen: unhandled exception in a thumbnail thread: " << e.what() << std::endl;
+		} catch (...) {
+			std::cerr << "nitrogen: unhandled exception in a thumbnail thread" << std::endl;
+		}
+	}).detach();
 }
 
-int set_bg_once(Config *cfg, SetBG* bg_setter, Glib::ustring path, int head, SetBG::SetMode mode, bool save, Gdk::Color col, bool random)
+bool restore_bgs(SetBG* bg_setter)
+{
+	Util::program_log("entering restore_bgs()");
+	bool ok = bg_setter->restore_bgs();
+	while (Glib::MainContext::get_default()->pending())
+		Glib::MainContext::get_default()->iteration(false);
+	Util::program_log("leaving restore_bgs()");
+	return ok;
+}
+
+int set_bg_once(Config *cfg, SetBG* bg_setter, Glib::ustring path, int head, SetBG::SetMode mode, bool save, Gdk::RGBA col, bool random)
 {
 	Util::program_log("entering set_bg_once()");
 	Glib::ustring disp;
@@ -73,16 +96,17 @@ int set_bg_once(Config *cfg, SetBG* bg_setter, Glib::ustring path, int head, Set
     bg_setter->disable_pixmap_save();
 
     disp = bg_setter->make_display_key(head);
-    bool shouldSave = bg_setter->set_bg(disp, file, mode, col);
+    // set_bg() returns whether setting the background worked
+    bool ok = bg_setter->set_bg(disp, file, mode, col);
 
-	if (save && shouldSave)
+	if (save && ok)
         Config::get_instance()->set_bg(disp, file, mode, col);
 
-	while (Gtk::Main::events_pending())
-		Gtk::Main::iteration();
+	while (Glib::MainContext::get_default()->pending())
+		Glib::MainContext::get_default()->iteration(false);
 
 	Util::program_log("leaving set_bg_once()");
-    return 0;
+    return ok ? 0 : 1;
 }
 
 bool on_window_close_save_pos(GdkEventAny* event, Gtk::Window *window)
@@ -121,10 +145,22 @@ int main (int argc, char ** argv) {
     /* i18n::set_text_domain_dir(PACKAGE, LOCALEDIR);
        i18n::set_text_domain(PACKAGE);*/
 
-    Gtk::Main kit(argc, argv);
+    // nitrogen sets the background of the X11 root window, so it has to use
+    // the X11 backend even in a Wayland session (GTK3 prefers Wayland)
+    gdk_set_allowed_backends("x11");
+
+    // take the GTK options (--display etc.) out of argv before our own parser
+    // sees them, like Gtk::Main(argc, argv) did; this does not open the display yet
+    gtk_parse_args(&argc, &argv);
+
+    // No application id: nitrogen must not be single-instance and must work
+    // without a D-Bus session (e.g. --restore from .xinitrc). Registering
+    // initializes GTK and opens the display right away, which the command
+    // line modes below need before any main loop runs.
+    Glib::RefPtr<Gtk::Application> app = Gtk::Application::create(Glib::ustring(), Gio::APPLICATION_NON_UNIQUE);
+    app->register_application();
     Gtk::IconTheme::get_default()->append_search_path(NITROGEN_DATA_DIR
             G_DIR_SEPARATOR_S "icons");
-    if (!Glib::thread_supported()) Glib::thread_init();
     Config *cfg = Config::get_instance();
     ArgParser *parser = Util::create_arg_parser();
 
@@ -174,8 +210,7 @@ int main (int argc, char ** argv) {
 
     // if we got restore, set it and exit
     if ( parser->has_argument("restore") ) {
-        restore_bgs(setter);
-        return 0;
+        return restore_bgs(setter) ? 0 : 1;
     }
 
     // get the starting dir
@@ -194,10 +229,13 @@ int main (int argc, char ** argv) {
     cfg->load_cfg();
 
     // should we set on the command line?
-    Gdk::Color color("#000000");
+    Gdk::RGBA color("#000000");
     if ( parser->has_argument("set-color") ) {
         Glib::ustring bgcolor_str = parser->get_value ("set-color");
-        color.parse(bgcolor_str);
+        if (!color.set(bgcolor_str)) {
+            std::cerr << "Invalid color \"" << bgcolor_str << "\", expected e.g. \"#ff8000\" or a color name.\n";
+            return 1;
+        }
     }
 
     if ( parser->has_argument("head") )
@@ -294,14 +332,16 @@ int main (int argc, char ** argv) {
     delete parser;
 
     // rig up idle/thread routines
-    Glib::Thread::create(sigc::mem_fun(main_window->view, &Thumbview::load_cache_images), true);
-    Glib::Thread::create(sigc::mem_fun(main_window->view, &Thumbview::create_cache_images), true);
+    start_thread(&Thumbview::load_cache_images, &main_window->view);
+    start_thread(&Thumbview::create_cache_images, &main_window->view);
 
 #ifdef USE_INOTIFY
     Glib::signal_timeout().connect(sigc::ptr_fun(&poll_inotify), (unsigned)1e3);
 #endif
 
-    Gtk::Main::run (*main_window);
+    // run() without argc/argv: the command line has been handled above;
+    // it returns when the main window is hidden, as Gtk::Main::run() did
+    app->run(*main_window);
 
     cfg->save_cfg();
 

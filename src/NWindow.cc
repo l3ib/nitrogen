@@ -34,7 +34,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
 // leethax constructor
 
-NWindow::NWindow(SetBG* bg_setter) : apply (Gtk::Stock::APPLY), btn_prefs(Gtk::Stock::PREFERENCES) {
+NWindow::NWindow(SetBG* bg_setter) : apply(_("_Apply"), true), btn_prefs(_("_Preferences"), true) {
     this->bg_setter = bg_setter;
 
 	set_border_width (5);
@@ -51,6 +51,10 @@ NWindow::NWindow(SetBG* bg_setter) : apply (Gtk::Stock::APPLY), btn_prefs(Gtk::S
 	bot_hbox.pack_start (select_mode, FALSE, FALSE, 0);
 	bot_hbox.pack_start (select_display, FALSE, FALSE, 0);
 	bot_hbox.pack_start(button_bgcolor, FALSE, FALSE, 0);
+
+	// GTK3 color buttons start out fully transparent, which shows as an
+	// empty button even though the color used is black; make it opaque black
+	button_bgcolor.set_rgba(Gdk::RGBA("#000000"));
 
 	bot_hbox.pack_end(apply, FALSE, FALSE, 0);
 	bot_hbox.pack_end(btn_prefs, FALSE, FALSE, 0);
@@ -80,37 +84,15 @@ NWindow::NWindow(SetBG* bg_setter) : apply (Gtk::Stock::APPLY), btn_prefs(Gtk::S
 		// don't even worry about it!
 	}
 
-	// accel group for keyboard shortcuts
-	// unfortunately we have to basically make a menu which we never add to the UI
-	m_action_group = Gtk::ActionGroup::create();
-	m_action_group->add(Gtk::Action::create("FileMenu", ""));
-	m_action_group->add(Gtk::Action::create("Quit", Gtk::Stock::QUIT),
-						Gtk::AccelKey("<control>Q"),
-						sigc::mem_fun(*this, &NWindow::sighandle_accel_quit));
-
-	m_action_group->add(Gtk::Action::create("Close", Gtk::Stock::CLOSE),
-						Gtk::AccelKey("<control>W"),
-						sigc::mem_fun(*this, &NWindow::sighandle_accel_quit));
-
-    m_action_group->add(Gtk::Action::create("Random", Gtk::Stock::MEDIA_NEXT),
-                        Gtk::AccelKey("<control>R"),
-                        sigc::mem_fun(*this, &NWindow::sighandle_random));
-
-	m_ui_manager = Gtk::UIManager::create();
-	m_ui_manager->insert_action_group(m_action_group);
-
-	add_accel_group(m_ui_manager->get_accel_group());
-
-	Glib::ustring ui = "<ui>"
-						"<menubar name='MenuBar'>"
-						"<menu action='FileMenu'>"
-						"<menuitem action='Random' />"
-						"<menuitem action='Close' />"
-						"<menuitem action='Quit' />"
-						"</menu>"
-						"</menubar>"
-						"</ui>";
-	m_ui_manager->add_ui_from_string(ui);
+	// keyboard shortcuts: Ctrl+Q and Ctrl+W quit, Ctrl+R picks a random image
+	m_accel_group = Gtk::AccelGroup::create();
+	gtk_accel_group_connect(m_accel_group->gobj(), GDK_KEY_q, GDK_CONTROL_MASK, (GtkAccelFlags)0,
+	                        g_cclosure_new(G_CALLBACK(&NWindow::accel_quit), this, NULL));
+	gtk_accel_group_connect(m_accel_group->gobj(), GDK_KEY_w, GDK_CONTROL_MASK, (GtkAccelFlags)0,
+	                        g_cclosure_new(G_CALLBACK(&NWindow::accel_quit), this, NULL));
+	gtk_accel_group_connect(m_accel_group->gobj(), GDK_KEY_r, GDK_CONTROL_MASK, (GtkAccelFlags)0,
+	                        g_cclosure_new(G_CALLBACK(&NWindow::accel_random), this, NULL));
+	add_accel_group(m_accel_group);
 
     m_dirty = false;
 }
@@ -137,6 +119,16 @@ void NWindow::show (void) {
 void NWindow::sighandle_accel_quit() {
     if (!handle_exit_request())
         hide();
+}
+
+gboolean NWindow::accel_quit(GtkAccelGroup*, GObject*, guint, GdkModifierType, gpointer self) {
+    static_cast<NWindow*>(self)->sighandle_accel_quit();
+    return TRUE;
+}
+
+gboolean NWindow::accel_random(GtkAccelGroup*, GObject*, guint, GdkModifierType, gpointer self) {
+    static_cast<NWindow*>(self)->sighandle_random();
+    return TRUE;
 }
 
 /**
@@ -197,7 +189,7 @@ void NWindow::apply_bg () {
 
     SetBG::SetMode mode = SetBG::string_to_mode( this->select_mode.get_active_data() );
     Glib::ustring thedisp = this->select_display.get_active_data();
-    Gdk::Color bgcolor = this->button_bgcolor.get_color();
+    Gdk::RGBA bgcolor = this->button_bgcolor.get_rgba();
 
     // save
     if (saveToConfig)
@@ -253,9 +245,9 @@ bool NWindow::handle_exit_request()
             _("You previewed an image without applying it, apply?"), false,
             Gtk::MESSAGE_QUESTION, Gtk::BUTTONS_NONE, true);
 
-        dialog.add_button(Gtk::Stock::CANCEL, Gtk::RESPONSE_CANCEL);
-        dialog.add_button(Gtk::Stock::NO, Gtk::RESPONSE_NO);
-        dialog.add_button(Gtk::Stock::YES, Gtk::RESPONSE_YES);
+        dialog.add_button(_("_Cancel"), Gtk::RESPONSE_CANCEL);
+        dialog.add_button(_("_No"), Gtk::RESPONSE_NO);
+        dialog.add_button(_("_Yes"), Gtk::RESPONSE_YES);
 
         dialog.set_default_response(Gtk::RESPONSE_YES);
         result = dialog.run();
@@ -293,7 +285,7 @@ bool NWindow::set_bg(const Glib::ustring file) {
 	// get the data from the active items
 	SetBG::SetMode mode   = SetBG::string_to_mode(this->select_mode.get_active_data());
 	Glib::ustring thedisp = this->select_display.get_active_data();
-	Gdk::Color bgcolor    = this->button_bgcolor.get_color();
+	Gdk::RGBA bgcolor    = this->button_bgcolor.get_rgba();
 
 	// set it
     bg_setter->set_bg(thedisp, file, mode, bgcolor);
@@ -386,7 +378,7 @@ void NWindow::set_default_selections()
     if(cfg->get_bg_groups(cfg_displays))
     {
         SetBG::SetMode m;
-        Gdk::Color c;
+        Gdk::RGBA c("#000000");
         Glib::ustring default_selection;
         Glib::ustring file;
 
@@ -415,7 +407,7 @@ void NWindow::set_default_selections()
         }
 
         // set em!
-        button_bgcolor.set_color(c);
+        button_bgcolor.set_rgba(c);
         select_mode.select_value( SetBG::mode_to_string(m) );
 
         // iterate through filename list

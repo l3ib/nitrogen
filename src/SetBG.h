@@ -24,6 +24,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
 #include "main.h"
 #include <gdk/gdkx.h>
+#include <cairo-xlib.h>
 #include <math.h>
 #ifdef USE_XINERAMA
 #include <X11/extensions/Xinerama.h>
@@ -75,9 +76,9 @@ class SetBG {
 		virtual bool set_bg(Glib::ustring &disp,
                             Glib::ustring file,
                             SetMode mode,
-                            Gdk::Color bgcolor);
+                            Gdk::RGBA bgcolor);
 
-        virtual void restore_bgs();
+        virtual bool restore_bgs();
 
         virtual Glib::ustring make_display_key(gint head) = 0;
         virtual std::map<Glib::ustring, Glib::ustring> get_active_displays() = 0;
@@ -99,25 +100,25 @@ class SetBG {
 
         virtual Glib::ustring get_prefix() = 0;
 
-		static Glib::RefPtr<Gdk::Pixbuf> make_scale(const Glib::RefPtr<Gdk::Pixbuf>, const gint, const gint, Gdk::Color);
-		static Glib::RefPtr<Gdk::Pixbuf> make_tile(const Glib::RefPtr<Gdk::Pixbuf>, const gint, const gint, Gdk::Color);
-		static Glib::RefPtr<Gdk::Pixbuf> make_center(const Glib::RefPtr<Gdk::Pixbuf>, const gint, const gint, Gdk::Color);
-		static Glib::RefPtr<Gdk::Pixbuf> make_zoom(const Glib::RefPtr<Gdk::Pixbuf>, const gint, const gint, Gdk::Color);
-		static Glib::RefPtr<Gdk::Pixbuf> make_zoom_fill(const Glib::RefPtr<Gdk::Pixbuf>, const gint, const gint, Gdk::Color);
+		static Glib::RefPtr<Gdk::Pixbuf> make_scale(const Glib::RefPtr<Gdk::Pixbuf>, const gint, const gint, Gdk::RGBA);
+		static Glib::RefPtr<Gdk::Pixbuf> make_tile(const Glib::RefPtr<Gdk::Pixbuf>, const gint, const gint, Gdk::RGBA);
+		static Glib::RefPtr<Gdk::Pixbuf> make_center(const Glib::RefPtr<Gdk::Pixbuf>, const gint, const gint, Gdk::RGBA);
+		static Glib::RefPtr<Gdk::Pixbuf> make_zoom(const Glib::RefPtr<Gdk::Pixbuf>, const gint, const gint, Gdk::RGBA);
+		static Glib::RefPtr<Gdk::Pixbuf> make_zoom_fill(const Glib::RefPtr<Gdk::Pixbuf>, const gint, const gint, Gdk::RGBA);
         static SetMode get_real_mode(const Glib::RefPtr<Gdk::Pixbuf>, const gint, const gint);
 
-		static guint32 GdkColorToUint32(const Gdk::Color);
+		static guint32 GdkColorToUint32(const Gdk::RGBA);
 
         static int handle_x_errors(Display *display, XErrorEvent *error);
         static std::vector<RootWindowData> find_desktop_windows(Display *display, Window curwindow);
         static RootWindowData get_root_window_data(Glib::RefPtr<Gdk::Display> display);
         static RootWindowData check_window_type(Display *display, Window window);
 
-        Glib::RefPtr<Gdk::Pixbuf> make_resized_pixbuf(Glib::RefPtr<Gdk::Pixbuf> pixbuf, SetBG::SetMode mode, Gdk::Color bgcolor, gint tarw, gint tarh);
+        Glib::RefPtr<Gdk::Pixbuf> make_resized_pixbuf(Glib::RefPtr<Gdk::Pixbuf> pixbuf, SetBG::SetMode mode, Gdk::RGBA bgcolor, gint tarw, gint tarh);
         virtual Glib::RefPtr<Gdk::Display> get_display(const Glib::ustring& disp);
 
         virtual bool get_target_dimensions(Glib::ustring& disp, gint winx, gint winy, gint winw, gint winh, gint& tarx, gint& tary, gint& tarw, gint& tarh);
-        Glib::RefPtr<Gdk::Pixmap> get_or_create_pixmap(Glib::ustring disp, Glib::RefPtr<Gdk::Display> _display, Glib::RefPtr<Gdk::Window> window, gint winw, gint winh, gint wind, Glib::RefPtr<Gdk::Colormap> colormap);
+        Pixmap get_or_create_pixmap(Glib::ustring disp, Glib::RefPtr<Gdk::Display> _display, gint winw, gint winh, gint wind);
 
 
         Pixmap* get_current_pixmap(Glib::RefPtr<Gdk::Display> _display);
@@ -164,7 +165,7 @@ class SetBGGnome : public SetBG {
 		virtual bool set_bg(Glib::ustring &disp,
                             Glib::ustring file,
                             SetMode mode,
-                            Gdk::Color bgcolor);
+                            Gdk::RGBA bgcolor);
 
         virtual std::map<Glib::ustring, Glib::ustring> get_active_displays();
         virtual Glib::ustring get_fullscreen_key();
@@ -190,7 +191,7 @@ class SetBGPcmanfm : public SetBGGnome {
 		virtual bool set_bg(Glib::ustring &disp,
                             Glib::ustring file,
                             SetMode mode,
-                            Gdk::Color bgcolor);
+                            Gdk::RGBA bgcolor);
 
         virtual std::map<Glib::ustring, Glib::ustring> get_active_displays();
         virtual bool save_to_config();
@@ -206,7 +207,7 @@ class SetBGXFCE : public SetBG {
         virtual bool set_bg(Glib::ustring &disp,
                             Glib::ustring file,
                             SetMode mode,
-                            Gdk::Color bgcolor);
+                            Gdk::RGBA bgcolor);
     protected:
         virtual Glib::ustring get_prefix();
         virtual Glib::ustring make_display_key(gint head);

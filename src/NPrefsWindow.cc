@@ -24,7 +24,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #include "Util.h"
 #include "gcs-i18n.h"
 
-NPrefsWindow::NPrefsWindow(Gtk::Window& parent, Config *cfg) : Gtk::Dialog(_("Preferences"), parent, true, false),
+NPrefsWindow::NPrefsWindow(Gtk::Window& parent, Config *cfg) : Gtk::Dialog(_("Preferences"), parent, true),
                                 m_frame_view(_("View Options")),
                                 m_frame_dirs(_("Directories")),
                                 m_frame_sort(_("Sort by")),
@@ -36,8 +36,8 @@ NPrefsWindow::NPrefsWindow(Gtk::Window& parent, Config *cfg) : Gtk::Dialog(_("Pr
                                 m_rb_sort_alpha(_("_Name (ascending)"), true),
                                 m_rb_sort_ralpha(_("_Name (descending)"), true),
                                 m_cb_recurse(_("Recurse"), true),
-                                m_btn_adddir(Gtk::Stock::ADD),
-                                m_btn_deldir(Gtk::Stock::DELETE)
+                                m_btn_adddir(_("_Add"), true),
+                                m_btn_deldir(_("_Delete"), true)
 {
     // radio button grouping
     Gtk::RadioButton::Group group = m_rb_view_icon.get_group();
@@ -95,28 +95,26 @@ NPrefsWindow::NPrefsWindow(Gtk::Window& parent, Config *cfg) : Gtk::Dialog(_("Pr
     }
 
     // layout stuff
-    m_align_view.set_padding(0, 0, 12, 0);
-    m_align_view.add(m_vbox_view);
+    // indent the frame contents by 12 px, like the old Gtk::Alignment padding
+    m_vbox_view.set_margin_start(12);
 
-    m_frame_view.add(m_align_view);
+    m_frame_view.add(m_vbox_view);
     m_frame_view.set_shadow_type(Gtk::SHADOW_NONE);
     m_vbox_view.pack_start(m_rb_view_icon, false, true);
     m_vbox_view.pack_start(m_rb_view_icon_caps, false, true);
     m_vbox_view.pack_start(m_rb_view_list, false, true);
 
-    m_align_sort.set_padding(0, 0, 12, 0);
-    m_align_sort.add(m_vbox_sort);
-    m_frame_sort.add(m_align_sort);
+    m_vbox_sort.set_margin_start(12);
+    m_frame_sort.add(m_vbox_sort);
     m_frame_sort.set_shadow_type(Gtk::SHADOW_NONE);
     m_vbox_sort.pack_start(m_rb_sort_alpha, false, true);
     m_vbox_sort.pack_start(m_rb_sort_ralpha, false, true);
     m_vbox_sort.pack_start(m_rb_sort_time, false, true);
     m_vbox_sort.pack_start(m_rb_sort_rtime, false, true);
 
-    m_align_dirs.set_padding(0, 0, 12, 0);
-    m_align_dirs.add(m_vbox_dirs);
+    m_vbox_dirs.set_margin_start(12);
 
-    m_frame_dirs.add(m_align_dirs);
+    m_frame_dirs.add(m_vbox_dirs);
     m_frame_dirs.set_shadow_type(Gtk::SHADOW_NONE);
     m_vbox_dirs.pack_start(m_scrolledwin, true, true);
     m_vbox_dirs.pack_start(m_hbox_dirbtns, false, true);
@@ -129,12 +127,12 @@ NPrefsWindow::NPrefsWindow(Gtk::Window& parent, Config *cfg) : Gtk::Dialog(_("Pr
     m_hbox_dirbtns.pack_start(m_btn_deldir, false, true);
     m_hbox_dirbtns.pack_end(m_cb_recurse, false, true);
 
-    get_vbox()->pack_start(m_frame_view, false, true);
-    get_vbox()->pack_start(m_frame_sort, false, true);
-    get_vbox()->pack_start(m_frame_dirs, true, true);
+    get_content_area()->pack_start(m_frame_view, false, true);
+    get_content_area()->pack_start(m_frame_sort, false, true);
+    get_content_area()->pack_start(m_frame_dirs, true, true);
 
-    add_button(Gtk::Stock::CANCEL, Gtk::RESPONSE_CANCEL);
-    add_button(Gtk::Stock::OK, Gtk::RESPONSE_OK);
+    add_button(_("_Cancel"), Gtk::RESPONSE_CANCEL);
+    add_button(_("_OK"), Gtk::RESPONSE_OK);
     set_response_sensitive(Gtk::RESPONSE_CANCEL);
 
     set_default_size(350, 350);
@@ -174,7 +172,7 @@ void NPrefsWindow::sighandle_click_adddir()
     Gtk::FileChooserDialog dialog("Folder", Gtk::FILE_CHOOSER_ACTION_SELECT_FOLDER);
     dialog.set_transient_for(*this);
 
-    dialog.add_button(Gtk::Stock::CANCEL, Gtk::RESPONSE_CANCEL);
+    dialog.add_button(_("_Cancel"), Gtk::RESPONSE_CANCEL);
     dialog.add_button("Select", Gtk::RESPONSE_OK);
 
     int result = dialog.run();

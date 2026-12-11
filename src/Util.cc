@@ -301,15 +301,15 @@ Glib::ustring make_current_set_string(Gtk::Window* window, Glib::ustring filenam
 }
 
 /**
- * Converts a Gdk::Color to a string representation with a #.
+ * Converts a Gdk::RGBA to a string representation with a #.
  *
  * @param	color	The color to convert
  * @return			A hex string
  */
-Glib::ustring color_to_string(Gdk::Color color) {
-	guchar red = guchar(color.get_red_p() * 255);
-	guchar green = guchar(color.get_green_p() * 255);
-	guchar blue = guchar(color.get_blue_p() * 255);
+Glib::ustring color_to_string(Gdk::RGBA color) {
+	guchar red = guchar(color.get_red_u() / 65535.0 * 255);
+	guchar green = guchar(color.get_green_u() / 65535.0 * 255);
+	guchar blue = guchar(color.get_blue_u() / 65535.0 * 255);
 
 	char * c_str = new char[7];
 
@@ -318,6 +318,17 @@ Glib::ustring color_to_string(Gdk::Color color) {
 
 	delete[] c_str;
 	return string;
+}
+
+/**
+ * Converts a Gdk::RGBA to a "#rrrrggggbbbb" string with 16 bits per channel,
+ * the format Gdk::Color::to_string() used to give (Gdk::RGBA::to_string()
+ * gives "rgb(r,g,b)" instead).
+ */
+Glib::ustring color_to_string_16bit(const Gdk::RGBA& color) {
+	char buf[14];
+	snprintf(buf, sizeof buf, "#%04x%04x%04x", color.get_red_u(), color.get_green_u(), color.get_blue_u());
+	return Glib::ustring(buf);
 }
 
 }

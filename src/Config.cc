@@ -111,10 +111,10 @@ std::string Config::get_file(const Glib::ustring filename) const
  * @param	disp	The display string to use
  * @param	file	Returns the file thats in there
  * @param	mode	Returns the mode thats in there
- * @param	bgcolor	Returns the bg color thats in there, if any, or a default Gdk::Color if none
+ * @param	bgcolor	Returns the bg color thats in there, if any, or a default Gdk::RGBA if none
  * @return			If it could find the entry
  */
-bool Config::get_bg(const Glib::ustring disp, Glib::ustring &file, SetBG::SetMode &mode, Gdk::Color &bgcolor) {
+bool Config::get_bg(const Glib::ustring disp, Glib::ustring &file, SetBG::SetMode &mode, Gdk::RGBA &bgcolor) {
 
     Glib::ustring cfgfile = get_bg_config_file();
     if (cfgfile.empty())
@@ -198,7 +198,7 @@ bool Config::get_bg(const Glib::ustring disp, Glib::ustring &file, SetBG::SetMod
  * @param	bgcolor	The background color, ignored depending on mode
  * @return			Success
  */
-bool Config::set_bg(const Glib::ustring disp, const Glib::ustring file, const SetBG::SetMode mode, const Gdk::Color bgcolor) {
+bool Config::set_bg(const Glib::ustring disp, const Glib::ustring file, const SetBG::SetMode mode, const Gdk::RGBA bgcolor) {
 
 	if ( ! Config::check_dir() )
 		return false;
@@ -412,39 +412,55 @@ bool Config::load_cfg()
 
     // TODO: use load_from_data_dirs?
     Glib::KeyFile kf;
-    if (!kf.load_from_file(cfgfile))
+    try {
+        if (!kf.load_from_file(cfgfile))
+            return false;
+    } catch (const Glib::Error& e) {
+        std::cerr << _("Could not read the configuration file") << " " << cfgfile << ": " << e.what() << std::endl;
         return false;
-
-    if (kf.has_key("geometry", "posx"))     m_posx = kf.get_integer("geometry", "posx");
-    if (kf.has_key("geometry", "posy"))     m_posy = kf.get_integer("geometry", "posy");
-    if (kf.has_key("geometry", "sizex"))    m_sizex = kf.get_integer("geometry", "sizex");
-    if (kf.has_key("geometry", "sizey"))    m_sizey = kf.get_integer("geometry", "sizey");
-
-    if (kf.has_key("nitrogen", "view"))
-    {
-        Glib::ustring mode = kf.get_string("nitrogen", "view");
-        if (mode == Glib::ustring("icon"))
-            m_display_mode = ICON;
-        else if (mode == Glib::ustring("list"))
-            m_display_mode = LIST;
     }
 
-    if (kf.has_key("nitrogen", "dirs"))         m_vec_dirs = kf.get_string_list("nitrogen", "dirs");
-    if (kf.has_key("nitrogen", "icon_caps"))    m_icon_captions = kf.get_boolean("nitrogen", "icon_caps");
-    if (kf.has_key("nitrogen", "recurse"))      recurse = kf.get_boolean("nitrogen", "recurse");
+    // Glib::KeyFile::has_key() throws when the whole group is missing, and
+    // the get_*() functions throw when a value has the wrong type. Every key
+    // is optional, so read each one only if it is there and skip a bad value
+    // with a warning, keeping the default.
+    auto read = [&kf, &cfgfile](const char* group, const char* key, auto get) {
+        if (!kf.has_group(group) || !kf.has_key(group, key))
+            return;
+        try {
+            get(group, key);
+        } catch (const Glib::KeyFileError& e) {
+            std::cerr << _("Ignoring invalid value in the configuration file") << " " << cfgfile
+                      << " [" << group << "] " << key << ": " << e.what() << std::endl;
+        }
+    };
 
-    if (kf.has_key("nitrogen", "sort"))
-    {
-        Glib::ustring sort_mode = kf.get_string("nitrogen", "sort");
-        if (sort_mode == Glib::ustring("alpha"))
-            m_sort_mode = Thumbview::SORT_ALPHA;
-        else if (sort_mode == Glib::ustring("ralpha"))
-            m_sort_mode = Thumbview::SORT_RALPHA;
-        else if (sort_mode == Glib::ustring("time"))
-            m_sort_mode = Thumbview::SORT_TIME;
-        else if (sort_mode == Glib::ustring("rtime"))
-            m_sort_mode = Thumbview::SORT_RTIME;
-    }
+    read("geometry", "posx",  [&](const char* g, const char* k) { m_posx  = kf.get_integer(g, k); });
+    read("geometry", "posy",  [&](const char* g, const char* k) { m_posy  = kf.get_integer(g, k); });
+    read("geometry", "sizex", [&](const char* g, const char* k) { m_sizex = kf.get_integer(g, k); });
+    read("geometry", "sizey", [&](const char* g, const char* k) { m_sizey = kf.get_integer(g, k); });
+
+    Glib::ustring mode;
+    read("nitrogen", "view", [&](const char* g, const char* k) { mode = kf.get_string(g, k); });
+    if (mode == Glib::ustring("icon"))
+        m_display_mode = ICON;
+    else if (mode == Glib::ustring("list"))
+        m_display_mode = LIST;
+
+    read("nitrogen", "dirs",      [&](const char* g, const char* k) { m_vec_dirs = kf.get_string_list(g, k); });
+    read("nitrogen", "icon_caps", [&](const char* g, const char* k) { m_icon_captions = kf.get_boolean(g, k); });
+    read("nitrogen", "recurse",   [&](const char* g, const char* k) { recurse = kf.get_boolean(g, k); });
+
+    Glib::ustring sort_mode;
+    read("nitrogen", "sort", [&](const char* g, const char* k) { sort_mode = kf.get_string(g, k); });
+    if (sort_mode == Glib::ustring("alpha"))
+        m_sort_mode = Thumbview::SORT_ALPHA;
+    else if (sort_mode == Glib::ustring("ralpha"))
+        m_sort_mode = Thumbview::SORT_RALPHA;
+    else if (sort_mode == Glib::ustring("time"))
+        m_sort_mode = Thumbview::SORT_TIME;
+    else if (sort_mode == Glib::ustring("rtime"))
+        m_sort_mode = Thumbview::SORT_RTIME;
 
     return true;
 }
