@@ -891,6 +891,37 @@ Pixmap SetBG::get_or_create_pixmap(Glib::ustring disp, Glib::RefPtr<Gdk::Display
 }
 
 /**
+ * Checks that the given id names a pixmap that still exists.
+ *
+ * The root window properties can outlive their pixmap: a program that sets
+ * them without RetainPermanent loses the pixmap when it exits. The X server
+ * then hands the same id range to the next client, so the id may name one of
+ * that client's windows (or one of ours), and XKillClient() on it would kill
+ * that client. A window is not a pixmap, so reject anything that is a window
+ * or not a drawable at all.
+ */
+static bool is_live_pixmap(Glib::RefPtr<Gdk::Display> _display, Pixmap pixmap)
+{
+    Display *xdisp = GDK_DISPLAY_XDISPLAY(_display->gobj());
+    Window geom_root;
+    int geom_x, geom_y;
+    unsigned int width, height, border, depth;
+    XWindowAttributes attrs;
+
+    gdk_x11_display_error_trap_push(_display->gobj());
+    Status is_drawable = XGetGeometry(xdisp, pixmap, &geom_root, &geom_x, &geom_y, &width, &height, &border, &depth);
+    gdk_x11_display_error_trap_pop_ignored(_display->gobj());
+    if (!is_drawable)
+        return false;
+
+    gdk_x11_display_error_trap_push(_display->gobj());
+    Status is_window = XGetWindowAttributes(xdisp, pixmap, &attrs);
+    gdk_x11_display_error_trap_pop_ignored(_display->gobj());
+
+    return !is_window;
+}
+
+/**
  * Returns the current X Pixmap set as the background.
  */
 Pixmap* SetBG::get_current_pixmap(Glib::RefPtr<Gdk::Display> _display)
@@ -911,7 +942,8 @@ Pixmap* SetBG::get_current_pixmap(Glib::RefPtr<Gdk::Display> _display)
         if (type == XA_PIXMAP) {
             XGetWindowProperty(xdisp, xwin, prop_esetroot, 0L, 1L, False, AnyPropertyType, &type, &format, &length, &after, &data_esetroot);
             if (data_root && data_esetroot)
-                if (type == XA_PIXMAP && *((Pixmap *) data_root) == *((Pixmap *) data_esetroot)) {
+                if (type == XA_PIXMAP && *((Pixmap *) data_root) == *((Pixmap *) data_esetroot)
+                        && is_live_pixmap(_display, *((Pixmap *) data_root))) {
                     xoldpm = (Pixmap*)data_root;
                 }
         }
@@ -986,8 +1018,9 @@ void SetBG::reset_first_pixmaps()
         if ((*i).second == current_pixmap)
            return;
 
-        // ok, they aren't the same. kill the current one
-        XKillClient(xdisp, *((Pixmap *) current_pixmap));
+        // ok, they aren't the same. kill the current one, if it still exists
+        if (current_pixmap)
+            XKillClient(xdisp, *((Pixmap *) current_pixmap));
 
         // set the first one back to the prop
         set_current_pixmap(_display, (*i).second);
