@@ -83,6 +83,19 @@ if test x$enable_xinerama = xyes; then
 					[enable_xinerama=no])
 fi
 
+# Hide deprecated GLib/GTK/gtkmm APIs, so that using one is a compile error.
+# Off by default: a future library release may deprecate something nitrogen
+# uses, and that must not break the build for users and packagers.
+AC_ARG_ENABLE([deprecation-checks],
+	[AS_HELP_STRING([--enable-deprecation-checks],
+		[fail the build on deprecated GLib/GTK/gtkmm APIs, for developers (default: disabled)])],
+	[enable_deprecation_checks=$enableval], [enable_deprecation_checks=no])
+
+if test x$enable_deprecation_checks = xyes; then
+	NITROGEN_CFLAGS="$NITROGEN_CFLAGS -DG_DISABLE_DEPRECATED -DGDK_PIXBUF_DISABLE_DEPRECATED -DGDK_DISABLE_DEPRECATED -DGTK_DISABLE_DEPRECATED"
+	NITROGEN_CFLAGS="$NITROGEN_CFLAGS -DGLIBMM_DISABLE_DEPRECATED -DGIOMM_DISABLE_DEPRECATED -DGDKMM_DISABLE_DEPRECATED -DGTKMM_DISABLE_DEPRECATED"
+fi
+
 AC_SUBST([NITROGEN_LIBS])
 AC_SUBST([NITROGEN_CFLAGS])
 
@@ -111,6 +124,12 @@ if test x$enable_xinerama = xyes; then
 	echo "xinerama support ............ enabled"
 else
 	echo "xinerama support ............ disabled"
+fi
+
+if test x$enable_deprecation_checks = xyes; then
+	echo "deprecation checks .......... enabled"
+else
+	echo "deprecation checks .......... disabled"
 fi
 
 echo ""
