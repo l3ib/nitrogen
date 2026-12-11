@@ -1380,6 +1380,34 @@ bool SetBGNemo::save_to_config()
  * **************************************************************************
  */
 
+/**
+ * Reads a pcmanfm desktop-items-N.conf, lets 'change' modify it and saves it.
+ *
+ * pcmanfm writes this file only once the desktop settings are changed, so a
+ * missing file is started from scratch. A file that cannot be parsed or
+ * written is reported and left as it is.
+ *
+ * Returns true on success.
+ */
+template <typename F>
+static bool update_pcmanfm_config(const std::string& configfile, F change)
+{
+    Glib::KeyFile kf;
+    try {
+        if (Glib::file_test(configfile, Glib::FILE_TEST_EXISTS))
+            kf.load_from_file(configfile);
+
+        change(kf);
+
+        kf.save_to_file(configfile);
+    } catch (const Glib::Error& e) {
+        std::cerr << "ERROR: Could not update pcmanfm configuration file " << configfile << ": " << e.what() << "\n";
+        return false;
+    }
+
+    return true;
+}
+
 bool SetBGPcmanfm::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode, Gdk::RGBA bgcolor)
 {
 	Atom ret_type;
@@ -1490,39 +1518,37 @@ bool SetBGPcmanfm::set_bg(Glib::ustring &disp, Glib::ustring file, SetMode mode,
                     // read config file, set, save
                     std::string configfile = Glib::build_filename(Glib::get_user_config_dir(), "pcmanfm", profileName, Glib::ustring::compose("desktop-items-%1.conf", i->first));
 
-                    Glib::KeyFile kf;
-                    kf.load_from_file(configfile);
+                    bool ok = update_pcmanfm_config(configfile, [&](Glib::KeyFile& kf) {
+                        kf.set_string("*", "wallpaper_mode", "screen");
+                        kf.set_string("*", "wallpaper_common", "1");
+                        kf.set_string("*", "wallpaper", file);
+                        kf.set_string("*", "desktop_bg", Util::color_to_string(bgcolor));
 
-                    kf.set_string("*", "wallpaper_mode", "screen");
-                    kf.set_string("*", "wallpaper_common", "1");
-                    kf.set_string("*", "wallpaper", file);
-                    kf.set_string("*", "desktop_bg", Util::color_to_string(bgcolor));
-
-                    if (kf.has_key("*", "wallpapers_configured"))
-                        kf.remove_key("*", "wallpapers_configured");
-                    if (kf.has_key("*", "wallpaper0"))
-                        kf.remove_key("*", "wallpaper0");
-
-                    kf.save_to_file(configfile);
+                        if (kf.has_key("*", "wallpapers_configured"))
+                            kf.remove_key("*", "wallpapers_configured");
+                        if (kf.has_key("*", "wallpaper0"))
+                            kf.remove_key("*", "wallpaper0");
+                    });
+                    if (!ok)
+                        return false;
                 }
 
             } else {
                 // read config file, set, save
                 std::string configfile = Glib::build_filename(Glib::get_user_config_dir(), "pcmanfm", profileName, Glib::ustring::compose("desktop-items-%1.conf", disp));
 
-                Glib::KeyFile kf;
-                kf.load_from_file(configfile);
+                bool ok = update_pcmanfm_config(configfile, [&](Glib::KeyFile& kf) {
+                    kf.set_string("*", "wallpaper_mode", strmode);
+                    kf.set_string("*", "wallpaper_common", "0");
+                    kf.set_string("*", "wallpapers_configured", "1");
+                    kf.set_string("*", "wallpaper0", file);
+                    kf.set_string("*", "desktop_bg", Util::color_to_string(bgcolor));
 
-                kf.set_string("*", "wallpaper_mode", strmode);
-                kf.set_string("*", "wallpaper_common", "0");
-                kf.set_string("*", "wallpapers_configured", "1");
-                kf.set_string("*", "wallpaper0", file);
-                kf.set_string("*", "desktop_bg", Util::color_to_string(bgcolor));
-
-                if (kf.has_key("*", "wallpaper"))
-                    kf.remove_key("*", "wallpaper");
-
-                kf.save_to_file(configfile);
+                    if (kf.has_key("*", "wallpaper"))
+                        kf.remove_key("*", "wallpaper");
+                });
+                if (!ok)
+                    return false;
             }
 
             // send USR1 to pcmanfm
