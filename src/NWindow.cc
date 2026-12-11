@@ -84,37 +84,15 @@ NWindow::NWindow(SetBG* bg_setter) : apply(_("_Apply"), true), btn_prefs(_("_Pre
 		// don't even worry about it!
 	}
 
-	// accel group for keyboard shortcuts
-	// unfortunately we have to basically make a menu which we never add to the UI
-	m_action_group = Gtk::ActionGroup::create();
-	m_action_group->add(Gtk::Action::create("FileMenu", ""));
-	m_action_group->add(Gtk::Action::create("Quit", Gtk::Stock::QUIT),
-						Gtk::AccelKey("<control>Q"),
-						sigc::mem_fun(*this, &NWindow::sighandle_accel_quit));
-
-	m_action_group->add(Gtk::Action::create("Close", Gtk::Stock::CLOSE),
-						Gtk::AccelKey("<control>W"),
-						sigc::mem_fun(*this, &NWindow::sighandle_accel_quit));
-
-    m_action_group->add(Gtk::Action::create("Random", Gtk::Stock::MEDIA_NEXT),
-                        Gtk::AccelKey("<control>R"),
-                        sigc::mem_fun(*this, &NWindow::sighandle_random));
-
-	m_ui_manager = Gtk::UIManager::create();
-	m_ui_manager->insert_action_group(m_action_group);
-
-	add_accel_group(m_ui_manager->get_accel_group());
-
-	Glib::ustring ui = "<ui>"
-						"<menubar name='MenuBar'>"
-						"<menu action='FileMenu'>"
-						"<menuitem action='Random' />"
-						"<menuitem action='Close' />"
-						"<menuitem action='Quit' />"
-						"</menu>"
-						"</menubar>"
-						"</ui>";
-	m_ui_manager->add_ui_from_string(ui);
+	// keyboard shortcuts: Ctrl+Q and Ctrl+W quit, Ctrl+R picks a random image
+	m_accel_group = Gtk::AccelGroup::create();
+	gtk_accel_group_connect(m_accel_group->gobj(), GDK_KEY_q, GDK_CONTROL_MASK, (GtkAccelFlags)0,
+	                        g_cclosure_new(G_CALLBACK(&NWindow::accel_quit), this, NULL));
+	gtk_accel_group_connect(m_accel_group->gobj(), GDK_KEY_w, GDK_CONTROL_MASK, (GtkAccelFlags)0,
+	                        g_cclosure_new(G_CALLBACK(&NWindow::accel_quit), this, NULL));
+	gtk_accel_group_connect(m_accel_group->gobj(), GDK_KEY_r, GDK_CONTROL_MASK, (GtkAccelFlags)0,
+	                        g_cclosure_new(G_CALLBACK(&NWindow::accel_random), this, NULL));
+	add_accel_group(m_accel_group);
 
     m_dirty = false;
 }
@@ -141,6 +119,16 @@ void NWindow::show (void) {
 void NWindow::sighandle_accel_quit() {
     if (!handle_exit_request())
         hide();
+}
+
+gboolean NWindow::accel_quit(GtkAccelGroup*, GObject*, guint, GdkModifierType, gpointer self) {
+    static_cast<NWindow*>(self)->sighandle_accel_quit();
+    return TRUE;
+}
+
+gboolean NWindow::accel_random(GtkAccelGroup*, GObject*, guint, GdkModifierType, gpointer self) {
+    static_cast<NWindow*>(self)->sighandle_random();
+    return TRUE;
 }
 
 /**

@@ -46,8 +46,7 @@ class NWindow : public Gtk::Window {
         bool set_bg(Glib::ustring file);
 
     protected:
-        Glib::RefPtr<Gtk::ActionGroup> m_action_group;
-        Glib::RefPtr<Gtk::UIManager> m_ui_manager;
+        Glib::RefPtr<Gtk::AccelGroup> m_accel_group;
         Gtk::Box main_vbox {Gtk::ORIENTATION_VERTICAL};
         Gtk::Box bot_hbox {Gtk::ORIENTATION_HORIZONTAL};
         SetBG* bg_setter;
@@ -64,6 +63,9 @@ class NWindow : public Gtk::Window {
 
         void sighandle_accel_quit();
         void sighandle_random();
+        // GtkAccelGroup callbacks (gtkmm does not wrap gtk_accel_group_connect)
+        static gboolean accel_quit(GtkAccelGroup*, GObject*, guint, GdkModifierType, gpointer self);
+        static gboolean accel_random(GtkAccelGroup*, GObject*, guint, GdkModifierType, gpointer self);
         void sighandle_togb_list_toggled();
         void sighandle_togb_icon_toggled();
         void sighandle_btn_prefs();
