@@ -78,7 +78,7 @@ class SetBG {
                             SetMode mode,
                             Gdk::RGBA bgcolor);
 
-        virtual void restore_bgs();
+        virtual bool restore_bgs();
 
         virtual Glib::ustring make_display_key(gint head) = 0;
         virtual std::map<Glib::ustring, Glib::ustring> get_active_displays() = 0;

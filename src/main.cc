@@ -51,13 +51,14 @@ static void start_thread(void (Thumbview::*func)(), Thumbview *view)
 	}).detach();
 }
 
-void restore_bgs(SetBG* bg_setter)
+bool restore_bgs(SetBG* bg_setter)
 {
 	Util::program_log("entering restore_bgs()");
-	bg_setter->restore_bgs();
+	bool ok = bg_setter->restore_bgs();
 	while (Glib::MainContext::get_default()->pending())
 		Glib::MainContext::get_default()->iteration(false);
 	Util::program_log("leaving restore_bgs()");
+	return ok;
 }
 
 int set_bg_once(Config *cfg, SetBG* bg_setter, Glib::ustring path, int head, SetBG::SetMode mode, bool save, Gdk::RGBA col, bool random)
@@ -95,16 +96,17 @@ int set_bg_once(Config *cfg, SetBG* bg_setter, Glib::ustring path, int head, Set
     bg_setter->disable_pixmap_save();
 
     disp = bg_setter->make_display_key(head);
-    bool shouldSave = bg_setter->set_bg(disp, file, mode, col);
+    // set_bg() returns whether setting the background worked
+    bool ok = bg_setter->set_bg(disp, file, mode, col);
 
-	if (save && shouldSave)
+	if (save && ok)
         Config::get_instance()->set_bg(disp, file, mode, col);
 
 	while (Glib::MainContext::get_default()->pending())
 		Glib::MainContext::get_default()->iteration(false);
 
 	Util::program_log("leaving set_bg_once()");
-    return 0;
+    return ok ? 0 : 1;
 }
 
 bool on_window_close_save_pos(GdkEventAny* event, Gtk::Window *window)
@@ -208,8 +210,7 @@ int main (int argc, char ** argv) {
 
     // if we got restore, set it and exit
     if ( parser->has_argument("restore") ) {
-        restore_bgs(setter);
-        return 0;
+        return restore_bgs(setter) ? 0 : 1;
     }
 
     // get the starting dir

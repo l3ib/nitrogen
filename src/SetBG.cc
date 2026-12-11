@@ -630,7 +630,7 @@ SetBG::SetMode SetBG::get_real_mode(const Glib::RefPtr<Gdk::Pixbuf> pixbuf, cons
     return mode;
 }
 
-void SetBG::restore_bgs()
+bool SetBG::restore_bgs()
 {
     std::vector<Glib::ustring> displist;
 	Glib::ustring file, display;
@@ -645,8 +645,11 @@ void SetBG::restore_bgs()
     if (cfg->get_bg_groups(displist) == false) {
         // @TODO exception??
         std::cerr << _("Could not get bg groups from config file.") << std::endl;
-        return;
+        return false;
     }
+
+    // keep restoring the other displays after an error, but report it
+    bool ok = true;
 
     std::vector<Glib::ustring> filtered_list;
     std::vector<Glib::ustring>::iterator i;
@@ -666,18 +669,24 @@ void SetBG::restore_bgs()
         for (i = filtered_list.begin(); i != filtered_list.end(); i++)
         {
             if (cfg->get_bg(*i, file, mode, bgcolor)) {
-                this->set_bg((*i), file, mode, bgcolor);
+                if (!this->set_bg((*i), file, mode, bgcolor))
+                    ok = false;
             } else {
                 std::cerr << _("ERROR") << std::endl;
+                ok = false;
             }
         }
     } else {
         if (cfg->get_bg(*i, file, mode, bgcolor)) {
-            this->set_bg((*i), file, mode, bgcolor);
+            if (!this->set_bg((*i), file, mode, bgcolor))
+                ok = false;
         } else {
             std::cerr << _("ERROR") << std::endl;
+            ok = false;
         }
     }
+
+    return ok;
 }
 
 /**
