@@ -1031,13 +1031,26 @@ std::map<Glib::ustring, Glib::ustring> SetBGXWindows::get_active_displays()
     Glib::RefPtr<Gdk::Display> disp = Gdk::DisplayManager::get()->get_default_display();
     std::map<Glib::ustring, Glib::ustring> map_displays;
 
-    for (int i=0; i < disp->get_n_screens(); i++) {
-        Glib::RefPtr<Gdk::Screen> screen = disp->get_screen(i);
-        std::ostringstream ostr;
-        ostr << _("Screen") << " " << i;
+    // In GTK3 a display has exactly one screen. Its key is the display name
+    // with the X screen number, e.g. ":0" -> ":0.0", built the same way as
+    // the deprecated Gdk::Screen::make_display_name() did, so the keys in
+    // existing configuration files still match.
+    Glib::RefPtr<Gdk::Screen> screen = disp->get_default_screen();
+    int screen_num = gdk_x11_screen_get_screen_number(screen->gobj());
 
-        map_displays[screen->make_display_name()] = ostr.str();
-    }
+    std::string name = disp->get_name();
+    std::string::size_type dot = name.rfind('.');
+    std::string::size_type colon = name.find(':');
+    if (dot != std::string::npos && (colon == std::string::npos || dot > colon))
+        name.erase(dot);
+
+    std::ostringstream key;
+    key << name << "." << screen_num;
+
+    std::ostringstream ostr;
+    ostr << _("Screen") << " " << 0;
+
+    map_displays[key.str()] = ostr.str();
 
     return map_displays;
 }
@@ -1539,15 +1552,12 @@ std::map<Glib::ustring, Glib::ustring> SetBGPcmanfm::get_active_displays()
 
     map_displays[this->get_fullscreen_key()] = _("Full Screen");
 
-    for (int i=0; i < disp->get_n_screens(); i++) {
-        Glib::RefPtr<Gdk::Screen> screen = disp->get_screen(i);
+    // GTK3 has one screen per display, so the monitors can be taken from it directly
+    for (int j=0; j < disp->get_n_monitors(); j++) {
+        std::ostringstream ostr;
+        ostr << _("Screen") << " " << j;
 
-        for (int j=0; j < screen->get_n_monitors(); j++) {
-            std::ostringstream ostr;
-            ostr << _("Screen") << " " << j;
-
-            map_displays[this->make_display_key(j)] = ostr.str();
-        }
+        map_displays[this->make_display_key(j)] = ostr.str();
     }
 
     return map_displays;
