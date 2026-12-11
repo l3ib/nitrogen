@@ -1317,9 +1317,9 @@ Glib::ustring SetBGGnome::get_gsettings_key()
 void SetBGGnome::set_show_desktop()
 {
     Glib::RefPtr<Gio::Settings> settings = Gio::Settings::create(get_gsettings_key());
-    std::vector<Glib::ustring> keys = settings->list_keys();
+    Glib::RefPtr<Gio::SettingsSchema> schema = settings->property_settings_schema().get_value();
 
-    if (std::find(keys.begin(), keys.end(), Glib::ustring("draw-background")) != keys.end()) {
+    if (schema && schema->has_key("draw-background")) {
         try {
             settings->set_boolean("draw-background", true);
         } catch (...) {
