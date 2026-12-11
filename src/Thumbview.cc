@@ -618,8 +618,31 @@ void Thumbview::load_map_setbgs()
  */
 void Thumbview::set_selected(const Gtk::TreePath& path, Gtk::TreeModel::const_iterator *iter)
 {
-    // visually select
-    this->select(new Gtk::TreeModel::const_iterator(*iter));
+    // Select right away, so that Apply uses this image even while thumbnails
+    // are still loading. Calling select() here would do nothing (and leak the
+    // iterator) within 0.1 s of a loaded thumbnail.
+    if (m_curmode == ICON)
+        iview.select_path(path);
+    else
+        view.get_selection()->select(*iter);
+
+    // Scrolling to it is reliable only once thumbnails stop arriving (see
+    // select()), so do that from a timeout, to whatever is selected by then:
+    // the user may have picked another image meanwhile.
+    Glib::signal_timeout().connect([this]() {
+        if (g_get_monotonic_time() - m_last_loaded_time < G_USEC_PER_SEC / 10)
+            return true;
+
+        Gtk::TreeModel::iterator sel = get_selected();
+        if (sel) {
+            Gtk::TreeModel::Path selpath(sel);
+            if (m_curmode == ICON)
+                iview.scroll_to_path(selpath, true, 0.5, 0.5);
+            else
+                view.scroll_to_row(selpath, 0.5);
+        }
+        return false;
+    }, 100);
 
     // now activate
     if (m_curmode == ICON)
